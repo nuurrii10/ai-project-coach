@@ -61,24 +61,24 @@
                 <p id="demo-feedback" class="request-message" role="status" aria-atomic="true"></p>
                 <section id="dashboard" class="page" aria-labelledby="dashboard-title">
                     <div class="page-heading dashboard-heading">
-                        <h2 id="dashboard-title" tabindex="-1">Dashboard</h2><p>Sprint 4 overview · interactive demo</p>
+                        <h2 id="dashboard-title" tabindex="-1">Dashboard</h2><p id="dashboard-sprint-subtitle">Select a project to view sprint progress</p>
                     </div>
 
                     <div class="overview-grid">
                         <article class="overview-card" aria-labelledby="progress-label">
                             <h3 id="progress-label">Sprint progress</h3>
-                            <p class="card-value">62%</p>
-                            <p class="card-description">8 of 13 stories complete</p>
+                            <p class="card-value" id="dashboard-progress-value">0%</p>
+                            <p class="card-description" id="dashboard-progress-description">No sprint data</p>
                         </article>
                         <article class="overview-card" aria-labelledby="points-label">
                             <h3 id="points-label">Completed story points</h3>
-                            <p class="card-value">21 / 34</p>
-                            <p class="card-description">13 points remaining</p>
+                            <p class="card-value" id="dashboard-points-value">0 / 0</p>
+                            <p class="card-description" id="dashboard-points-description">0 points remaining</p>
                         </article>
                         <article class="overview-card" aria-labelledby="stories-label">
                             <h3 id="stories-label">Open stories</h3>
-                            <p class="card-value">5</p>
-                            <p class="card-description">2 currently blocked</p>
+                            <p class="card-value" id="dashboard-open-value">0</p>
+                            <p class="card-description" id="dashboard-open-description">0 stories in progress or review</p>
                         </article>
                         <article class="overview-card" aria-labelledby="velocity-label">
                             <h3 id="velocity-label">Team velocity</h3>
@@ -91,20 +91,18 @@
                         <div class="dashboard-primary">
                             <article class="panel sprint-panel" aria-labelledby="current-sprint-title">
                                 <h3 id="current-sprint-title">Current sprint progress</h3>
-                                <p class="panel-subtitle">Sprint 4 · 21 Sep – 4 Oct</p>
-                                <p class="sprint-total">21</p>
-                                <div class="progress-label"><span>story points completed</span><span>Target: 34 points</span></div>
-                                <progress value="21" max="34" aria-label="Current sprint progress: 21 of 34 story points complete">62%</progress>
-                                <div class="progress-legend"><span>■ Completed: 21</span><span>□ Remaining: 13</span><span>8 days left</span></div>
+                                <p class="panel-subtitle" id="dashboard-current-sprint">No sprint selected</p>
+                                <p class="sprint-total" id="dashboard-sprint-total">0</p>
+                                <div class="progress-label"><span>story points completed</span><span id="dashboard-target">Target: 0 points</span></div>
+                                <progress id="dashboard-sprint-progress" value="0" max="1" aria-label="No sprint progress data">0%</progress>
+                                <div class="progress-legend" id="dashboard-progress-legend"><span>■ Completed: 0</span><span>□ Remaining: 0</span></div>
                             </article>
 
                             <article class="panel attention-panel" aria-labelledby="attention-title">
                                 <h3 id="attention-title">Stories needing attention</h3>
                                 <p class="panel-subtitle">Open work ordered by urgency</p>
-                                <ul class="story-list">
-                                    <li><span>US-024</span><span>Reset forgotten password</span><span class="story-points">3 pts</span><span class="status-badge">In Progress</span></li>
-                                    <li><span>US-023</span><span>Review public study group access request</span><span class="story-points">5 pts</span><span class="status-badge">Review / Test</span></li>
-                                    <li><span>US-027</span><span>Show schedule conflict warning</span><span class="story-points">2 pts</span><span class="status-badge">To Do</span></li>
+                                <ul class="story-list" id="dashboard-attention-list">
+                                    <li><span>No sprint stories available.</span></li>
                                 </ul>
                             </article>
                         </div>
@@ -141,7 +139,7 @@
                         <h2 id="projects-title">Project Overview</h2>
                         <p>Select a project to view its details and continue in the workspace.</p>
                     </div>
-                    <p class="project-demo-note">Projects and manual stories are stored after a successful save. Dashboard and sprint tools still show sample data.</p>
+                    <p class="project-demo-note">Projects, user stories and sprint assignments are stored after a successful save.</p>
                     <p id="project-success" class="request-message" role="status" aria-atomic="true"></p>
                     <p id="project-error" class="request-message request-message-error" role="alert" aria-atomic="true"></p>
                     <div class="toolbar">
@@ -158,7 +156,7 @@
                         <p class="field-help">Selected project</p>
                         <h3 id="project-details-title" tabindex="-1"></h3>
                         <p id="project-details-description" class="panel-copy"></p>
-                        <p class="field-help">Continue to the existing demo dashboard, backlog, and sprint tools.</p>
+                        <p class="field-help">Continue to the backlog and sprint tools.</p>
                         <a class="request-button request-button-primary" href="#dashboard">Open workspace</a>
                     </article>
                     <noscript><p>Enable JavaScript to view, select, and create projects.</p></noscript>
@@ -200,8 +198,14 @@ so that I can participate after the group owner approves me.</textarea></div>
                 </section>
 
                 <section id="sprint-planning" class="page" aria-labelledby="planning-title" hidden>
-                    <div class="page-heading"><h2 id="planning-title">Sprint Planning &amp; Planning Poker</h2><p>Backlog refinement &amp; estimation session · 6 demo participants</p></div>
-                    <article class="panel selected-story"><h3>Selected user story</h3><div class="selected-story-grid"><div><p><strong>US-026</strong> <span class="status-badge">Medium</span> <span class="status-badge">Study Groups</span></p><h4>Request access to a public study group</h4><p>As a university student, I want to request access to a public study group, so that I can participate after the group owner approves me.</p></div><div><h4>Acceptance criteria (4)</h4><ul class="criteria-list compact"><li>Join request is sent to the group owner</li><li>Student sees a Pending status</li><li>Duplicate requests are prevented</li><li>Private posts stay hidden until approval</li></ul></div></div></article>
+                    <div class="page-heading"><h2 id="planning-title">Sprint Planning &amp; Planning Poker</h2><p>Backlog refinement &amp; estimation session · persistent story points</p></div>
+                    <article class="panel selected-story">
+                        <h3>Selected user story</h3>
+                        <label class="field-label" for="planning-story-select">Choose a backlog story</label>
+                        <select id="planning-story-select"></select>
+                        <div id="planning-story-details" class="selected-story-grid"></div>
+                        <p id="planning-story-error" class="request-message request-message-error" role="alert"></p>
+                    </article>
                     <div class="planning-grid">
                         <article class="panel"><h3>Team estimates</h3><p id="voting-description" class="panel-subtitle">Votes are revealed. Discuss the difference before agreeing a final estimate.</p><div id="team-estimates" class="estimate-grid"></div>
                             <fieldset class="vote-fieldset"><legend>Your estimate</legend><p id="selected-estimate" role="status">Selected: 5 points</p><div id="vote-options" class="vote-options" role="group" aria-label="Choose your estimate"></div></fieldset>
@@ -211,8 +215,8 @@ so that I can participate after the group owner approves me.</textarea></div>
                 </section>
 
                 <section id="sprint-board" class="page" aria-labelledby="board-title" hidden>
-                    <div class="page-heading"><h2 id="board-title">Sprint Board</h2><p>Sprint 4 · 21 of 34 story points completed · 8 days remaining</p></div>
-                    <div class="toolbar"><label><span class="sr-only">Sprint</span><select><option>Sprint 4</option></select></label><label><span class="sr-only">Filter assignee</span><select id="board-assignee"><option value="">Assignee: All</option><option value="SG">Serhat Goektas</option><option value="AM">Aladam Mishref</option><option value="SL">Stephan Lottes</option><option value="EMM">Enrique Morales Mesino</option><option value="NA">Nuri Ali</option><option value="MR">Markus Rizkalla</option></select></label><label><span class="sr-only">Filter board priority</span><select id="board-priority"><option value="">Priority: All</option><option>High</option><option>Medium</option><option>Low</option></select></label><p id="board-count" class="toolbar-summary" role="status"></p></div>
+                    <div class="page-heading"><h2 id="board-title">Sprint Board</h2><p id="board-title-subtitle">Select a project and sprint</p></div>
+                    <div class="toolbar"><label><span class="sr-only">Sprint</span><select id="board-sprint-select"><option value="">No sprint available</option></select></label><label><span class="sr-only">Filter board priority</span><select id="board-priority"><option value="">Priority: All</option><option>High</option><option>Medium</option><option>Low</option></select></label><p id="board-count" class="toolbar-summary" role="status"></p></div>
                     <div id="board-columns" class="board-grid"></div>
                 </section>
 
@@ -290,6 +294,10 @@ so that I can participate after the group owner approves me.</textarea></div>
                         <div class="form-grid">
                             <div><label class="field-label" for="new-story-priority">Priority (optional)</label><select id="new-story-priority"><option>Low</option><option selected>Medium</option><option>High</option></select></div>
                             <div><label class="field-label" for="new-story-points">Story points (optional)</label><input id="new-story-points" type="number" min="0" max="100" step="1" value="3" aria-describedby="story-points-error"><p id="story-points-error" class="story-field-error" role="alert"></p></div>
+                        </div>
+                        <div id="story-status-field" hidden>
+                            <label class="field-label" for="new-story-status">Status</label>
+                            <select id="new-story-status"><option value="BACKLOG">To Do</option><option value="IN_PROGRESS">In Progress</option><option value="REVIEW">Review / Test</option><option value="DONE">Done</option></select>
                         </div>
                         <div class="panel-action action-row">
                             <button id="cancel-story" class="request-button" type="button">Cancel</button>

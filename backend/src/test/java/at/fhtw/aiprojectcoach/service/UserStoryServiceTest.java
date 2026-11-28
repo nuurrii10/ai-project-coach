@@ -1,6 +1,7 @@
 package at.fhtw.aiprojectcoach.service;
 
 import at.fhtw.aiprojectcoach.dto.CreateUserStoryRequest;
+import at.fhtw.aiprojectcoach.dto.UpdateUserStoryRequest;
 import at.fhtw.aiprojectcoach.dto.UserStoryResponse;
 import at.fhtw.aiprojectcoach.entity.Priority;
 import at.fhtw.aiprojectcoach.entity.Project;
@@ -108,4 +109,35 @@ void updateStoryPointsSuccessfully() {
     assertEquals(8, response.storyPoints());
     assertEquals(8, userStory.getStoryPoints());
 }
+
+    @Test
+    void updateUserStoryPersistsEditableFieldsAndStatus() {
+        UserStory story = new UserStory("Old title", "Old description", "Old criterion", project);
+        story.setPriority(Priority.LOW);
+        story.setStoryPoints(2);
+        when(userStoryRepository.findById(7L)).thenReturn(Optional.of(story));
+        when(userStoryRepository.save(any(UserStory.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        UserStoryResponse updated = userStoryService.updateUserStory(7L, new UpdateUserStoryRequest(
+                "  New title  ", "New description", "New criterion",
+                Priority.HIGH, 8, "IN_PROGRESS"));
+
+        assertEquals("New title", updated.title());
+        assertEquals("New description", updated.description());
+        assertEquals("New criterion", updated.acceptanceCriteria());
+        assertEquals(Priority.HIGH, updated.priority());
+        assertEquals(8, updated.storyPoints());
+        assertEquals("IN_PROGRESS", updated.status());
+    }
+
+    @Test
+    void updateStatusPersistsStatus() {
+        UserStory story = new UserStory("Story", null, null, project);
+        when(userStoryRepository.findById(8L)).thenReturn(Optional.of(story));
+        when(userStoryRepository.save(any(UserStory.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        UserStoryResponse updated = userStoryService.updateStatus(8L, "DONE");
+
+        assertEquals("DONE", updated.status());
+    }
 }

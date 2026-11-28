@@ -70,7 +70,7 @@
         document.querySelector("#current-project-description").textContent = selected
             ? "Selected project" : "View all projects to choose or create one.";
         document.querySelector("#workspace-project-context").textContent = selected
-            ? `Project: ${selected.name} · Dashboard and sprint tools show sample data` : "No project selected";
+            ? `Project: ${selected.name} · Sprint tools use saved project data` : "No project selected";
         details.hidden = !selected;
         document.querySelector("#project-details-title").textContent = selected ? selected.name : "";
         document.querySelector("#project-details-description").textContent = selected

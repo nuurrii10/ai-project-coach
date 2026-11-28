@@ -2,12 +2,14 @@ package at.fhtw.aiprojectcoach.controller;
 
 import at.fhtw.aiprojectcoach.dto.CreateUserStoryRequest;
 import at.fhtw.aiprojectcoach.dto.UserStoryResponse;
+import at.fhtw.aiprojectcoach.dto.UpdateUserStoryRequest;
 import at.fhtw.aiprojectcoach.service.UserStoryService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 
 import java.util.List;
 
@@ -41,6 +43,20 @@ public class UserStoryController {
         return userStoryService.getUserStoryById(id);
     }
 
+    @PutMapping("/user-stories/{id}")
+    public UserStoryResponse updateUserStory(
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateUserStoryRequest request) {
+        return userStoryService.updateUserStory(id, request);
+    }
+
+    @PatchMapping("/user-stories/{id}/status")
+    public UserStoryResponse updateStatus(
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateStoryStatusRequest request) {
+        return userStoryService.updateStatus(id, request.status());
+    }
+
     // PATCH /api/user-stories/{id}/story-points
     @PatchMapping("/user-stories/{id}/story-points")
     public UserStoryResponse updateStoryPoints(
@@ -53,6 +69,11 @@ public class UserStoryController {
 
     public record UpdateStoryPointsRequest(
             @NotNull @Min(0) Integer storyPoints
+    ) {}
+
+    public record UpdateStoryStatusRequest(
+            @NotNull @Pattern(regexp = "BACKLOG|IN_PROGRESS|REVIEW|DONE")
+            String status
     ) {}
 
 }

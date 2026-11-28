@@ -9,7 +9,7 @@ const source = readFileSync(join(__dirname, '../js/project-service.js'), 'utf8')
 function services(fetch) {
     const context = vm.createContext({ fetch, console: { error() {} } });
     vm.runInContext(source, context);
-    return vm.runInContext('({ projectService, userStoryService })', context);
+    return vm.runInContext('({ projectService, userStoryService, sprintService })', context);
 }
 function response(data, status = 200) {
     return { ok: status >= 200 && status < 300, status, json: async () => data };
@@ -92,4 +92,47 @@ test('network/CORS failures reject clearly, and retry calls the server again', a
 test('invalid JSON is reported as an unexpected server response', async () => {
     const api = services(async () => ({ ok: true, json: async () => { throw new SyntaxError('Invalid JSON'); } }));
     await assert.rejects(api.projectService.list(), /unexpected response/);
+});
+
+test('updates and assigns persisted story points and sprint data', async () => {
+    const requests = [];
+    const api = services(async (url, options = {}) => {
+        requests.push({ url, options });
+        if (url.endsWith('/story-points')) return response({ id: 3, storyPoints: 8 });
+        if (url.endsWith('/sprints')) return response(url.includes('/projects/') && options.method === 'POST'
+            ? { id: 5, name: 'Sprint 1' }
+            : [{ id: 5, name: 'Sprint 1' }], options.method === 'POST' ? 201 : 200);
+        if (url.includes('/sprints/5/user-stories/3')) return response({ id: 3, sprintId: 5, storyPoints: 8 });
+        if (url.includes('/statistics')) return response({ plannedStoryPoints: 8, completedStoryPoints: 0 });
+        throw new Error(`Unexpected URL: ${url}`);
+    });
+
+    test('updates user story fields and status through the backend API', async () => {
+        const calls = [];
+        const api = services(async (url, options) => {
+            calls.push({ url, options });
+            return response({ id: 12, title: 'Updated story', status: 'IN_PROGRESS' });
+        });
+        const story = {
+            title: 'Updated story',
+            description: 'Updated description',
+            acceptanceCriteria: 'Criterion',
+            priority: 'HIGH',
+            storyPoints: 5,
+            status: 'IN_PROGRESS'
+        };
+
+        assert.equal((await api.userStoryService.update(12, story)).title, 'Updated story');
+        assert.equal((await api.userStoryService.updateStatus(12, 'IN_PROGRESS')).status, 'IN_PROGRESS');
+        assert.equal(calls[0].options.method, 'PUT');
+        assert.deepEqual(JSON.parse(calls[0].options.body), story);
+        assert.equal(calls[1].options.method, 'PATCH');
+        assert.deepEqual(JSON.parse(calls[1].options.body), { status: 'IN_PROGRESS' });
+    });
+
+    assert.equal((await api.userStoryService.updateStoryPoints(3, 8)).storyPoints, 8);
+    assert.equal((await api.sprintService.create(7, { name: 'Sprint 1', startDate: '2026-11-28', endDate: '2026-12-12' })).id, 5);
+    assert.equal((await api.sprintService.assign(5, 3)).sprintId, 5);
+    assert.equal(requests[0].options.method, 'PATCH');
+    assert.deepEqual(JSON.parse(requests[0].options.body), { storyPoints: 8 });
 });

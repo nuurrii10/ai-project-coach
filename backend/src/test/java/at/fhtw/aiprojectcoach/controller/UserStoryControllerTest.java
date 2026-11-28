@@ -1,6 +1,7 @@
 package at.fhtw.aiprojectcoach.controller;
 
 import at.fhtw.aiprojectcoach.dto.CreateUserStoryRequest;
+import at.fhtw.aiprojectcoach.dto.UpdateUserStoryRequest;
 import at.fhtw.aiprojectcoach.dto.UserStoryResponse;
 import at.fhtw.aiprojectcoach.entity.Priority;
 import at.fhtw.aiprojectcoach.exception.ResourceNotFoundException;
@@ -20,6 +21,8 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -95,5 +98,48 @@ class UserStoryControllerTest {
         mockMvc.perform(get("/api/user-stories/10"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.priority").value("MEDIUM"));
+    }
+
+    @Test
+    void updateUserStoryReturnsUpdatedFields() throws Exception {
+        UpdateUserStoryRequest request = new UpdateUserStoryRequest(
+                "Updated title", "Updated description", "Updated criterion",
+                Priority.HIGH, 8, "IN_PROGRESS");
+        UserStoryResponse updated = new UserStoryResponse(
+                10L, 1L, null, "Updated title", "Updated description", "Updated criterion",
+                Priority.HIGH, 8, "IN_PROGRESS", LocalDateTime.now());
+        when(userStoryService.updateUserStory(10L, request)).thenReturn(updated);
+
+        mockMvc.perform(put("/api/user-stories/10")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("Updated title"))
+                .andExpect(jsonPath("$.storyPoints").value(8))
+                .andExpect(jsonPath("$.status").value("IN_PROGRESS"));
+    }
+
+    @Test
+    void updateUserStoryRejectsInvalidStatus() throws Exception {
+        mockMvc.perform(put("/api/user-stories/10")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title":"Title","description":"Description","acceptanceCriteria":"Criterion",
+                                 "priority":"MEDIUM","storyPoints":3,"status":"UNKNOWN"}"""))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void updateStatusReturnsUpdatedStory() throws Exception {
+        when(userStoryService.updateStatus(10L, "DONE"))
+                .thenReturn(new UserStoryResponse(
+                        10L, 1L, null, "Join a study group", null, null,
+                        Priority.MEDIUM, 5, "DONE", LocalDateTime.now()));
+
+        mockMvc.perform(patch("/api/user-stories/10/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"DONE\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("DONE"));
     }
 }

@@ -1,6 +1,7 @@
 package at.fhtw.aiprojectcoach.service;
 
 import at.fhtw.aiprojectcoach.dto.CreateUserStoryRequest;
+import at.fhtw.aiprojectcoach.dto.UpdateUserStoryRequest;
 import at.fhtw.aiprojectcoach.dto.UserStoryResponse;
 import at.fhtw.aiprojectcoach.exception.ResourceNotFoundException;
 import at.fhtw.aiprojectcoach.entity.Project;
@@ -54,6 +55,27 @@ public class UserStoryService {
         UserStory userStory = userStoryRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("User story with id " + id + " not found"));
         return UserStoryResponse.from(userStory);
+    }
+
+    public UserStoryResponse updateUserStory(Long id, UpdateUserStoryRequest request) {
+        UserStory userStory = userStoryRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "User story with id " + id + " not found"));
+        userStory.setTitle(request.title().trim());
+        userStory.setDescription(request.description());
+        userStory.setAcceptanceCriteria(request.acceptanceCriteria());
+        userStory.setPriority(request.priority());
+        userStory.setStoryPoints(request.storyPoints());
+        userStory.setStatus(request.status());
+        return UserStoryResponse.from(userStoryRepository.save(userStory));
+    }
+
+    public UserStoryResponse updateStatus(Long id, String status) {
+        UserStory userStory = userStoryRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "User story with id " + id + " not found"));
+        userStory.setStatus(status);
+        return UserStoryResponse.from(userStoryRepository.save(userStory));
     }
 
 public UserStoryResponse updateStoryPoints(Long id, Integer storyPoints) {
