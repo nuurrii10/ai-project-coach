@@ -4,6 +4,7 @@ import at.fhtw.aiprojectcoach.dto.CreateSprintRequest;
 import at.fhtw.aiprojectcoach.dto.SprintResponse;
 import at.fhtw.aiprojectcoach.dto.UserStoryResponse;
 import at.fhtw.aiprojectcoach.service.SprintService;
+import at.fhtw.aiprojectcoach.dto.SprintStatisticsResponse;
 
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -71,4 +72,12 @@ public class SprintController {
 
         return sprintService.removeUserStory(sprintId, userStoryId);
     }
+
+@GetMapping("/sprints/{sprintId}/statistics")
+public SprintStatisticsResponse getSprintStatistics(
+        @PathVariable Long sprintId) {
+
+    return sprintService.getSprintStatistics(sprintId);
+}
+
 }

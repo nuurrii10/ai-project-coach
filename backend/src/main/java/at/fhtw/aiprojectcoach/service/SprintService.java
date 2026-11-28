@@ -8,6 +8,9 @@ import at.fhtw.aiprojectcoach.entity.Project;
 import at.fhtw.aiprojectcoach.entity.Sprint;
 import at.fhtw.aiprojectcoach.entity.UserStory;
 
+import at.fhtw.aiprojectcoach.dto.SprintStatisticsResponse;
+import org.springframework.transaction.annotation.Transactional;
+
 import at.fhtw.aiprojectcoach.exception.ResourceNotFoundException;
 
 import at.fhtw.aiprojectcoach.repository.ProjectRepository;
@@ -197,4 +200,52 @@ public class SprintService {
                         "User story with id " + id + " not found"
                 ));
     }
+
+
+@Transactional(readOnly = true)
+public SprintStatisticsResponse getSprintStatistics(Long sprintId) {
+
+    // Check whether the sprint exists
+    findSprint(sprintId);
+
+    // Load persisted user stories from the database
+    List<UserStory> stories =
+            userStoryRepository.findAllBySprint_IdOrderByCreatedAtDesc(sprintId);
+
+    long totalStories = stories.size();
+    long completedStories = 0;
+    int plannedStoryPoints = 0;
+    int completedStoryPoints = 0;
+
+    for (UserStory story : stories) {
+
+        int points = story.getStoryPoints() == null
+                ? 0
+                : story.getStoryPoints();
+
+        plannedStoryPoints += points;
+
+        boolean completed =
+                "DONE".equalsIgnoreCase(story.getStatus())
+                || "COMPLETED".equalsIgnoreCase(story.getStatus());
+
+        if (completed) {
+            completedStories++;
+            completedStoryPoints += points;
+        }
+    }
+
+    long remainingStories = totalStories - completedStories;
+
+    return new SprintStatisticsResponse(
+            sprintId,
+            totalStories,
+            completedStories,
+            remainingStories,
+            plannedStoryPoints,
+            completedStoryPoints
+    );
+}
+
+
 }

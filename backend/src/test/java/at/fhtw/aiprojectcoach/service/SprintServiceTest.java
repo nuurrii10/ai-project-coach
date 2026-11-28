@@ -218,4 +218,89 @@ class SprintServiceTest {
         assertThrows(ResponseStatusException.class, () -> sprintService.removeUserStory(5L, 10L));
         assertEquals(other, story.getSprint());
     }
+
+
+@Test
+void getSprintStatisticsCalculatesCorrectValues() {
+
+    UserStory backlog = new UserStory(
+            "Backlog Story", null, null, project);
+    backlog.setStatus("BACKLOG");
+    backlog.setStoryPoints(3);
+
+    UserStory done = new UserStory(
+            "Done Story", null, null, project);
+    done.setStatus("DONE");
+    done.setStoryPoints(5);
+
+    UserStory completed = new UserStory(
+            "Completed Story", null, null, project);
+    completed.setStatus("COMPLETED");
+    completed.setStoryPoints(8);
+
+    when(sprintRepository.findById(5L))
+            .thenReturn(Optional.of(sprint));
+
+    when(userStoryRepository.findAllBySprint_IdOrderByCreatedAtDesc(5L))
+            .thenReturn(List.of(backlog, done, completed));
+
+    var statistics = sprintService.getSprintStatistics(5L);
+
+    assertEquals(3, statistics.totalStories());
+    assertEquals(2, statistics.completedStories());
+    assertEquals(1, statistics.remainingStories());
+    assertEquals(16, statistics.plannedStoryPoints());
+    assertEquals(13, statistics.completedStoryPoints());
+}
+
+@Test
+void getSprintStatisticsHandlesEmptySprint() {
+
+    when(sprintRepository.findById(5L))
+            .thenReturn(Optional.of(sprint));
+
+    when(userStoryRepository.findAllBySprint_IdOrderByCreatedAtDesc(5L))
+            .thenReturn(List.of());
+
+    var statistics = sprintService.getSprintStatistics(5L);
+
+    assertEquals(0, statistics.totalStories());
+    assertEquals(0, statistics.completedStories());
+    assertEquals(0, statistics.remainingStories());
+    assertEquals(0, statistics.plannedStoryPoints());
+    assertEquals(0, statistics.completedStoryPoints());
+}
+
+@Test
+void getSprintStatisticsHandlesNullStoryPoints() {
+
+    UserStory storyWithoutEstimate = new UserStory(
+            "Unestimated Story", null, null, project);
+    storyWithoutEstimate.setStatus("DONE");
+
+    when(sprintRepository.findById(5L))
+            .thenReturn(Optional.of(sprint));
+
+    when(userStoryRepository.findAllBySprint_IdOrderByCreatedAtDesc(5L))
+            .thenReturn(List.of(storyWithoutEstimate));
+
+    var statistics = sprintService.getSprintStatistics(5L);
+
+    assertEquals(1, statistics.totalStories());
+    assertEquals(1, statistics.completedStories());
+    assertEquals(0, statistics.remainingStories());
+    assertEquals(0, statistics.plannedStoryPoints());
+    assertEquals(0, statistics.completedStoryPoints());
+}
+
+@Test
+void getSprintStatisticsThrowsWhenSprintMissing() {
+
+    when(sprintRepository.findById(99L))
+            .thenReturn(Optional.empty());
+
+    assertThrows(ResourceNotFoundException.class,
+            () -> sprintService.getSprintStatistics(99L));
+}
+
 }

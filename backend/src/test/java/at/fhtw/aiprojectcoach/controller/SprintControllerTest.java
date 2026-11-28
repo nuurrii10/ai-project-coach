@@ -13,6 +13,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.server.ResponseStatusException;
+import at.fhtw.aiprojectcoach.dto.SprintStatisticsResponse;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -185,4 +186,45 @@ class SprintControllerTest {
         mockMvc.perform(delete("/api/sprints/5/user-stories/10"))
                 .andExpect(status().isConflict());
     }
+
+
+@Test
+void getSprintStatisticsReturnsCorrectValues() throws Exception {
+
+    SprintStatisticsResponse statistics =
+            new SprintStatisticsResponse(
+                    5L,
+                    3,
+                    2,
+                    1,
+                    16,
+                    13
+            );
+
+    when(sprintService.getSprintStatistics(5L))
+            .thenReturn(statistics);
+
+    mockMvc.perform(get("/api/sprints/5/statistics"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.sprintId").value(5))
+            .andExpect(jsonPath("$.totalStories").value(3))
+            .andExpect(jsonPath("$.completedStories").value(2))
+            .andExpect(jsonPath("$.remainingStories").value(1))
+            .andExpect(jsonPath("$.plannedStoryPoints").value(16))
+            .andExpect(jsonPath("$.completedStoryPoints").value(13));
+}
+
+@Test
+void getSprintStatisticsReturns404WhenSprintMissing()
+        throws Exception {
+
+    when(sprintService.getSprintStatistics(99L))
+            .thenThrow(new ResourceNotFoundException(
+                    "Sprint with id 99 not found"
+            ));
+
+    mockMvc.perform(get("/api/sprints/99/statistics"))
+            .andExpect(status().isNotFound());
+}
+
 }
