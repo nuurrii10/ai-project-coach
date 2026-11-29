@@ -57,11 +57,17 @@ public class SprintService {
             );
         }
 
-        if (request.startDate() == null || request.endDate() == null
-                || request.endDate().isBefore(request.startDate())) {
+        if (request.startDate() == null || request.endDate() == null) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "Invalid sprint dates"
+                    "Start date and end date must be set"
+            );
+        }
+
+        if (request.endDate().isBefore(request.startDate())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "End date must not be before start date"
             );
         }
 

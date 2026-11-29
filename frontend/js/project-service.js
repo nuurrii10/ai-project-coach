@@ -1,6 +1,32 @@
 // Local Spring Boot API. No mock fallback: failed requests reject their Promise.
 const BACKEND_BASE_URL = 'http://localhost:8080';
 
+const FALLBACK_ERROR_MESSAGES = {
+    400: 'The backend rejected the entered data. Check the fields and try again.',
+    404: 'The project, sprint or story could not be found. Reload and try again.',
+    409: 'The change conflicts with the current state. Reload and try again.'
+};
+
+// Builds an Error from the backend's problem-details JSON
+// ({ title, status, detail, errors: { field: message } }), falling back to a generic text.
+// error.status, error.fieldErrors and error.problem let callers show field-level messages.
+async function backendError(response) {
+    let problem = null;
+    try {
+        problem = await response.json();
+    } catch {
+        problem = null;
+    }
+    const detail = problem && typeof problem.detail === 'string' && problem.detail.trim()
+        ? problem.detail.trim()
+        : FALLBACK_ERROR_MESSAGES[response.status] || 'The backend request failed. Please try again.';
+    const error = new Error(`${detail} (HTTP ${response.status})`);
+    error.status = response.status;
+    error.fieldErrors = problem && problem.errors && typeof problem.errors === 'object' ? problem.errors : {};
+    error.problem = problem;
+    return error;
+}
+
 async function requestBackend(path, options = {}) {
     let response;
     try {
@@ -10,9 +36,7 @@ async function requestBackend(path, options = {}) {
         throw new Error(`Cannot reach the backend at localhost:8080 (${error.message}). Check that it is running and allows this frontend origin (CORS), then retry.`);
     }
     if (!response.ok) {
-        if (response.status === 400) throw new Error('The backend rejected the entered data (HTTP 400). Check the fields and try again.');
-        if (response.status === 404) throw new Error('The project or story could not be found (HTTP 404). Reload and try again.');
-        throw new Error(`The backend request failed (HTTP ${response.status}). Please try again.`);
+        throw await backendError(response);
     }
     try {
         return await response.json();

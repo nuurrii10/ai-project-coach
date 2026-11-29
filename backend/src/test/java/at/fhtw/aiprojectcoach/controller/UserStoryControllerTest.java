@@ -4,6 +4,9 @@ import at.fhtw.aiprojectcoach.dto.CreateUserStoryRequest;
 import at.fhtw.aiprojectcoach.dto.UpdateUserStoryRequest;
 import at.fhtw.aiprojectcoach.dto.UserStoryResponse;
 import at.fhtw.aiprojectcoach.entity.Priority;
+import at.fhtw.aiprojectcoach.entity.StoryStatus;
+import at.fhtw.aiprojectcoach.exception.ApiExceptionHandler;
+import at.fhtw.aiprojectcoach.exception.InvalidStatusTransitionException;
 import at.fhtw.aiprojectcoach.exception.ResourceNotFoundException;
 import at.fhtw.aiprojectcoach.service.UserStoryService;
 import org.junit.jupiter.api.Test;
@@ -18,6 +21,8 @@ import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -29,7 +34,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class UserStoryControllerTest {
 
     private final UserStoryService userStoryService = Mockito.mock(UserStoryService.class);
-    private final MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new UserStoryController(userStoryService)).build();
+    private final MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new UserStoryController(userStoryService))
+            .setControllerAdvice(new ApiExceptionHandler())
+            .build();
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     private final CreateUserStoryRequest validRequest = new CreateUserStoryRequest(
@@ -141,5 +148,113 @@ class UserStoryControllerTest {
                         .content("{\"status\":\"DONE\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("DONE"));
+    }
+
+    @Test
+    void updateStatusResponseListsAllowedNextStatuses() throws Exception {
+        when(userStoryService.updateStatus(10L, "IN_PROGRESS"))
+                .thenReturn(new UserStoryResponse(
+                        10L, 1L, null, "Join a study group", null, null,
+                        Priority.MEDIUM, 5, "IN_PROGRESS", LocalDateTime.now()));
+
+        mockMvc.perform(patch("/api/user-stories/10/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"IN_PROGRESS\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.allowedStatuses.length()").value(3))
+                .andExpect(jsonPath("$.allowedStatuses[2]").value("REVIEW"));
+    }
+
+    @Test
+    void updateStatusRejectsUnknownStatusWithFieldError() throws Exception {
+        mockMvc.perform(patch("/api/user-stories/10/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"FINISHED\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.title").value("Validation failed"))
+                .andExpect(jsonPath("$.errors.status")
+                        .value("Status must be one of BACKLOG, IN_PROGRESS, REVIEW, DONE"));
+        verify(userStoryService, never()).updateStatus(any(), any());
+    }
+
+    @Test
+    void updateStatusRejectsMissingStatus() throws Exception {
+        mockMvc.perform(patch("/api/user-stories/10/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.status").value("Status must be set"));
+    }
+
+    @Test
+    void updateStatusRejectsMalformedJson() throws Exception {
+        mockMvc.perform(patch("/api/user-stories/10/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.title").value("Malformed request"));
+    }
+
+    @Test
+    void updateStatusReturns409ForForbiddenTransition() throws Exception {
+        when(userStoryService.updateStatus(10L, "DONE"))
+                .thenThrow(new InvalidStatusTransitionException(StoryStatus.BACKLOG, StoryStatus.DONE));
+
+        mockMvc.perform(patch("/api/user-stories/10/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"DONE\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.title").value("Status change not allowed"))
+                .andExpect(jsonPath("$.currentStatus").value("BACKLOG"))
+                .andExpect(jsonPath("$.requestedStatus").value("DONE"))
+                .andExpect(jsonPath("$.allowedStatuses[1]").value("IN_PROGRESS"));
+    }
+
+    @Test
+    void updateStatusReturns404WithMessageWhenStoryMissing() throws Exception {
+        when(userStoryService.updateStatus(99L, "IN_PROGRESS"))
+                .thenThrow(new ResourceNotFoundException("User story with id 99 not found"));
+
+        mockMvc.perform(patch("/api/user-stories/99/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"IN_PROGRESS\"}"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("User story with id 99 not found"));
+    }
+
+    @Test
+    void nonNumericIdReturns400() throws Exception {
+        mockMvc.perform(get("/api/user-stories/abc"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void updateStoryPointsReturns400ForNegativeValue() throws Exception {
+        mockMvc.perform(patch("/api/user-stories/10/story-points")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"storyPoints\":-3}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.storyPoints").value("Story points must not be negative"));
+    }
+
+    @Test
+    void serviceIllegalArgumentBecomes400WithMessage() throws Exception {
+        when(userStoryService.updateStoryPoints(10L, 5))
+                .thenThrow(new IllegalArgumentException("Story points must be zero or greater"));
+
+        mockMvc.perform(patch("/api/user-stories/10/story-points")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"storyPoints\":5}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Story points must be zero or greater"));
+    }
+
+    @Test
+    void unexpectedErrorsReturnGeneric500WithoutInternalDetails() throws Exception {
+        when(userStoryService.getUserStoryById(10L)).thenThrow(new IllegalStateException("db password wrong"));
+
+        mockMvc.perform(get("/api/user-stories/10"))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.detail").value("An unexpected error occurred. Please try again later."));
     }
 }

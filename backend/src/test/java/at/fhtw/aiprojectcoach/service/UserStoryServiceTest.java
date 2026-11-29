@@ -5,6 +5,8 @@ import at.fhtw.aiprojectcoach.dto.UpdateUserStoryRequest;
 import at.fhtw.aiprojectcoach.dto.UserStoryResponse;
 import at.fhtw.aiprojectcoach.entity.Priority;
 import at.fhtw.aiprojectcoach.entity.Project;
+import at.fhtw.aiprojectcoach.entity.StoryStatus;
+import at.fhtw.aiprojectcoach.exception.InvalidStatusTransitionException;
 import at.fhtw.aiprojectcoach.entity.UserStory;
 import at.fhtw.aiprojectcoach.exception.ResourceNotFoundException;
 import at.fhtw.aiprojectcoach.repository.ProjectRepository;
@@ -18,6 +20,8 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class UserStoryServiceTest {
@@ -133,11 +137,100 @@ void updateStoryPointsSuccessfully() {
     @Test
     void updateStatusPersistsStatus() {
         UserStory story = new UserStory("Story", null, null, project);
+        story.setStatus("REVIEW");
         when(userStoryRepository.findById(8L)).thenReturn(Optional.of(story));
         when(userStoryRepository.save(any(UserStory.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         UserStoryResponse updated = userStoryService.updateStatus(8L, "DONE");
 
         assertEquals("DONE", updated.status());
+        assertEquals("DONE", story.getStatus());
+    }
+
+    @Test
+    void updateStatusMovesForwardOneStepAtATime() {
+        UserStory story = new UserStory("Story", null, null, project);
+        when(userStoryRepository.findById(8L)).thenReturn(Optional.of(story));
+        when(userStoryRepository.save(any(UserStory.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        assertEquals("IN_PROGRESS", userStoryService.updateStatus(8L, "IN_PROGRESS").status());
+        assertEquals("REVIEW", userStoryService.updateStatus(8L, "REVIEW").status());
+        assertEquals("DONE", userStoryService.updateStatus(8L, "DONE").status());
+    }
+
+    @Test
+    void updateStatusRejectsSkippingAColumn() {
+        UserStory story = new UserStory("Story", null, null, project);
+        when(userStoryRepository.findById(8L)).thenReturn(Optional.of(story));
+
+        InvalidStatusTransitionException exception = assertThrows(InvalidStatusTransitionException.class,
+                () -> userStoryService.updateStatus(8L, "DONE"));
+
+        assertEquals(StoryStatus.BACKLOG, exception.getFrom());
+        assertEquals(StoryStatus.DONE, exception.getTo());
+        assertEquals("BACKLOG", story.getStatus());
+        verify(userStoryRepository, never()).save(any(UserStory.class));
+    }
+
+    @Test
+    void updateStatusAllowsMovingBackToAnyEarlierColumn() {
+        UserStory story = new UserStory("Story", null, null, project);
+        story.setStatus("DONE");
+        when(userStoryRepository.findById(8L)).thenReturn(Optional.of(story));
+        when(userStoryRepository.save(any(UserStory.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        assertEquals("BACKLOG", userStoryService.updateStatus(8L, "BACKLOG").status());
+    }
+
+    @Test
+    void updateStatusKeepingTheSameStatusIsAllowed() {
+        UserStory story = new UserStory("Story", null, null, project);
+        story.setStatus("REVIEW");
+        when(userStoryRepository.findById(8L)).thenReturn(Optional.of(story));
+        when(userStoryRepository.save(any(UserStory.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        assertEquals("REVIEW", userStoryService.updateStatus(8L, "REVIEW").status());
+    }
+
+    @Test
+    void updateStatusRejectsUnknownStatus() {
+        UserStory story = new UserStory("Story", null, null, project);
+        when(userStoryRepository.findById(8L)).thenReturn(Optional.of(story));
+
+        assertThrows(IllegalArgumentException.class, () -> userStoryService.updateStatus(8L, "FINISHED"));
+        verify(userStoryRepository, never()).save(any(UserStory.class));
+    }
+
+    @Test
+    void updateStatusTreatsLegacyCompletedAsDone() {
+        UserStory story = new UserStory("Story", null, null, project);
+        story.setStatus("COMPLETED");
+        when(userStoryRepository.findById(8L)).thenReturn(Optional.of(story));
+        when(userStoryRepository.save(any(UserStory.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        assertEquals("REVIEW", userStoryService.updateStatus(8L, "REVIEW").status());
+    }
+
+    @Test
+    void updateStatusThrowsWhenStoryMissing() {
+        when(userStoryRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThrows(ResourceNotFoundException.class, () -> userStoryService.updateStatus(99L, "IN_PROGRESS"));
+    }
+
+    @Test
+    void updateUserStoryAlsoEnforcesStatusTransitions() {
+        UserStory story = new UserStory("Story", null, null, project);
+        when(userStoryRepository.findById(7L)).thenReturn(Optional.of(story));
+
+        assertThrows(InvalidStatusTransitionException.class, () -> userStoryService.updateUserStory(7L,
+                new UpdateUserStoryRequest("Story", null, null, Priority.LOW, 1, "DONE")));
+        verify(userStoryRepository, never()).save(any(UserStory.class));
+    }
+
+    @Test
+    void updateStoryPointsRejectsNegativeValues() {
+        assertThrows(IllegalArgumentException.class, () -> userStoryService.updateStoryPoints(1L, -1));
+        verify(userStoryRepository, never()).save(any(UserStory.class));
     }
 }

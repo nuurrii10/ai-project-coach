@@ -5,6 +5,8 @@ import at.fhtw.aiprojectcoach.dto.UpdateUserStoryRequest;
 import at.fhtw.aiprojectcoach.dto.UserStoryResponse;
 import at.fhtw.aiprojectcoach.exception.ResourceNotFoundException;
 import at.fhtw.aiprojectcoach.entity.Project;
+import at.fhtw.aiprojectcoach.entity.StoryStatus;
+import at.fhtw.aiprojectcoach.exception.InvalidStatusTransitionException;
 import at.fhtw.aiprojectcoach.entity.UserStory;
 import at.fhtw.aiprojectcoach.repository.ProjectRepository;
 import at.fhtw.aiprojectcoach.repository.UserStoryRepository;
@@ -66,7 +68,7 @@ public class UserStoryService {
         userStory.setAcceptanceCriteria(request.acceptanceCriteria());
         userStory.setPriority(request.priority());
         userStory.setStoryPoints(request.storyPoints());
-        userStory.setStatus(request.status());
+        applyStatusChange(userStory, request.status());
         return UserStoryResponse.from(userStoryRepository.save(userStory));
     }
 
@@ -74,20 +76,32 @@ public class UserStoryService {
         UserStory userStory = userStoryRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "User story with id " + id + " not found"));
-        userStory.setStatus(status);
+        applyStatusChange(userStory, status);
         return UserStoryResponse.from(userStoryRepository.save(userStory));
     }
 
-public UserStoryResponse updateStoryPoints(Long id, Integer storyPoints) {
+    // Validates the requested status and the transition from the current one before storing it.
+    private void applyStatusChange(UserStory userStory, String requestedStatus) {
+        StoryStatus target = StoryStatus.parse(requestedStatus);
+        // Rows with an unknown legacy status may move to any valid status
+        StoryStatus.fromValue(userStory.getStatus()).ifPresent(current -> {
+            if (!current.canTransitionTo(target)) {
+                throw new InvalidStatusTransitionException(current, target);
+            }
+        });
+        userStory.setStatus(target.name());
+    }
 
-    UserStory userStory = userStoryRepository.findById(id)
-            .orElseThrow(() -> new ResourceNotFoundException(
-                    "User story with id " + id + " not found"));
+public UserStoryResponse updateStoryPoints(Long id, Integer storyPoints) {
 
     if (storyPoints == null || storyPoints < 0) {
         throw new IllegalArgumentException(
                 "Story points must be zero or greater");
     }
+
+    UserStory userStory = userStoryRepository.findById(id)
+            .orElseThrow(() -> new ResourceNotFoundException(
+                    "User story with id " + id + " not found"));
 
     userStory.setStoryPoints(storyPoints);
 
