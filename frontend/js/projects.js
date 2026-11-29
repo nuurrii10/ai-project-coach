@@ -84,7 +84,9 @@
                     else localStorage.removeItem("aipc.selectedProjectId");
                 }
             } catch { /* Browser storage is optional. */ }
-            window.dispatchEvent(new CustomEvent("project-selected", { detail: { projectId } }));
+            window.dispatchEvent(new CustomEvent("project-selected", { detail: {
+                projectId, projectName: selected?.name || '', description: selected?.description || ''
+            } }));
         }
     }
 

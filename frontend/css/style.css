@@ -151,6 +151,13 @@ td:nth-child(2) { min-width: 240px; }
 .grow { flex: 1; }
 .assistant-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 16px; min-height: 740px; }
 .assistant-grid select { width: 100%; }
+.assistant-fields { min-width: 0; margin: 0; padding: 0; border: 0; }
+.assistant-fields input { width: 100%; }
+.assistant-estimate { margin-top: 20px; padding: 16px; border: 1px solid #ccc; background: #fafafa; }
+.assistant-estimate h4 { margin-top: 0; }
+#ai-review-form [aria-invalid="true"], #ai-requirement-form [aria-invalid="true"] { border: 2px solid #444; }
+#sprint-form input, #planning-sprint-select { width: 100%; }
+#sprint-form { margin-top: 16px; }
 .field-label { display: block; margin: 14px 0 6px; font-size: 12px; font-weight: 700; }
 .field-help { margin: 8px 0; font-size: 11px; color: var(--muted); }
 .field-help span { float: right; }
