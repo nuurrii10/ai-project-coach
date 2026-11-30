@@ -32,26 +32,26 @@
                 </ul>
             </nav>
             <section class="sidebar-footer" aria-labelledby="sidebar-sprint-title">
-                <h2 id="sidebar-sprint-title">SPRINT 4</h2>
-                <p><strong>21 Sep – 4 Oct</strong></p>
-                <progress value="21" max="34" aria-label="Sprint summary: 21 of 34 points complete">62%</progress>
-                <span class="sidebar-caption">8 days remaining · Demo data</span>
+                <h2 id="sidebar-sprint-title">No sprint selected</h2>
+                <p><strong id="sidebar-sprint-dates">Choose a project and sprint</strong></p>
+                <progress id="sidebar-sprint-progress" value="0" max="1" aria-label="No sprint selected">0%</progress>
+                <span id="sidebar-sprint-caption" class="sidebar-caption">No sprint data</span>
             </section>
         </aside>
 
         <div class="main-layout">
             <header class="app-header">
-                <div><h1 id="app-page-title" tabindex="-1">Dashboard</h1><p id="app-page-subtitle">Sprint 4 overview · interactive demo</p><p id="workspace-project-context">Loading project context…</p></div>
+                <div><h1 id="app-page-title" tabindex="-1">Dashboard</h1><p id="app-page-subtitle">Project and sprint overview</p><p id="workspace-project-context">Loading project context…</p></div>
                 <div class="header-actions">
                     <button class="request-button request-button-primary header-action project-create-trigger" data-page="projects" type="button" hidden>Create Project</button>
                     <a id="header-sprint-board" class="request-button" href="#sprint-board">View Sprint Board</a>
                     <button id="reload-stories" class="request-button header-action" data-page="backlog" type="button" hidden>Reload stories</button>
                     <a class="request-button header-action" data-page="backlog" href="#story-assistant" hidden>Generate with AI</a>
                     <button class="request-button request-button-primary header-action" data-page="backlog" id="create-story" type="button" disabled hidden>Create User Story</button>
-                    <span class="status-badge header-action" data-page="story-assistant" hidden>AI-assisted demo draft</span>
+                    <span class="status-badge header-action" data-page="story-assistant" hidden>Gemini · Review before saving</span>
                     <button class="request-button header-action" data-page="sprint-planning" id="end-voting" type="button" hidden>End Voting</button>
-                    <button class="request-button request-button-primary header-action" data-page="sprint-planning" id="add-to-sprint" type="button" hidden>Add to Sprint 5</button>
-                    <button class="request-button header-action" data-page="sprint-board" id="create-sprint" type="button" hidden>Create Sprint</button>
+                    <button class="request-button request-button-primary header-action" data-page="sprint-planning" id="add-to-sprint" type="button" disabled hidden>Add to selected sprint</button>
+                    <button class="request-button header-action" data-page="sprint-board" id="open-sprint-dialog" type="button" hidden>Create Sprint</button>
                     <a class="request-button request-button-primary header-action" data-page="sprint-board" href="#backlog" hidden>Add Story</a>
                     <button class="request-button header-action" data-page="ai-coach" id="export-summary" type="button" hidden>Export Summary</button>
                     <button class="request-button request-button-primary header-action" data-page="ai-coach" id="start-retro" type="button" hidden>Start Team Retrospective</button>
@@ -64,6 +64,7 @@
                     <div class="page-heading dashboard-heading">
                         <h2 id="dashboard-title" tabindex="-1">Dashboard</h2><p id="dashboard-sprint-subtitle">Select a project to view sprint progress</p>
                     </div>
+                    <div class="toolbar"><label for="dashboard-sprint-select">Sprint</label><select id="dashboard-sprint-select" disabled><option value="">Select a project first</option></select></div>
 
                     <div class="overview-grid">
                         <article class="overview-card" aria-labelledby="progress-label">
@@ -82,9 +83,9 @@
                             <p class="card-description" id="dashboard-open-description">0 stories in progress or review</p>
                         </article>
                         <article class="overview-card" aria-labelledby="velocity-label">
-                            <h3 id="velocity-label">Team velocity</h3>
-                            <p class="card-value">31 pts</p>
-                            <p class="card-description">3-sprint average: 29 pts</p>
+                            <h3 id="velocity-label">Completed points across sprints</h3>
+                            <p class="card-value">0 pts</p>
+                            <p class="card-description">No sprint data</p>
                         </article>
                     </div>
 
@@ -168,38 +169,89 @@
                     <div class="toolbar">
                         <label class="search-field"><span class="sr-only">Search user stories</span><input id="backlog-search" type="search" placeholder="Search user stories…"></label>
                         <label><span class="sr-only">Filter backlog priority</span><select id="backlog-priority"><option value="">Priority: All</option><option>High</option><option>Medium</option><option>Low</option></select></label>
-                        <label><span class="sr-only">Filter backlog status</span><select id="backlog-status"><option value="">Status: All</option><option>Backlog</option><option>Ready</option><option>Draft</option><option>Refine</option><option>In Sprint</option></select></label>
+                        <label><span class="sr-only">Filter backlog status</span><select id="backlog-status"><option value="">Status: All</option><option value="BACKLOG">To Do</option><option value="IN_PROGRESS">In Progress</option><option value="REVIEW">Review / Test</option><option value="DONE">Done</option></select></label>
                         <p id="backlog-count" class="toolbar-summary" role="status"></p>
                     </div>
                     <p id="backlog-error" class="request-message request-message-error" role="alert" aria-atomic="true"></p>
-                    <div class="table-panel"><table><caption class="sr-only">Stories in the selected project</caption><thead><tr><th scope="col">ID</th><th scope="col">User story</th><th scope="col">Priority</th><th scope="col">Points</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead><tbody id="backlog-rows" aria-busy="false"></tbody></table><p id="backlog-empty" class="empty-notice" hidden>No stories match your filters. Try another search or choose All.</p><p class="table-footer">Manual user stories are saved to the selected project.</p></div>
-                    <article id="ai-draft-previews" class="panel spaced-button" hidden><h3>AI draft previews · Not saved</h3><p class="field-help">These local assistant drafts reset on refresh and are separate from the saved project backlog.</p><ul id="ai-draft-list"></ul></article>
+                    <div class="table-panel"><table><caption class="sr-only">Stories in the selected project</caption><thead><tr><th scope="col">ID</th><th scope="col">User story</th><th scope="col">Priority</th><th scope="col">Points</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead><tbody id="backlog-rows" aria-busy="false"></tbody></table><p id="backlog-empty" class="empty-notice" hidden>No stories match your filters. Try another search or choose All.</p><p class="table-footer">Manual and accepted AI stories are saved to the selected project.</p></div>
                 </section>
 
                 <section id="story-assistant" class="page" data-nav-parent="backlog" aria-labelledby="assistant-title" hidden>
                     <div class="page-heading"><h2 id="assistant-title">AI User Story Assistant</h2><p>Turn a natural-language requirement into a structured backlog item</p></div>
+                    <p id="assistant-error" class="request-message request-message-error" role="alert" aria-atomic="true"></p>
+                    <p id="assistant-status" class="request-message" role="status" aria-live="polite" aria-atomic="true"></p>
                     <div class="assistant-grid">
                         <div class="stack">
-                            <article class="panel"><h3>1. Describe the requirement</h3><p class="panel-subtitle">Write what the user needs in plain language. Include relevant constraints or business rules.</p>
-                                <label class="sr-only" for="story-requirement">Requirement</label><textarea id="story-requirement" rows="7" maxlength="1000">Students should be able to request access to a public study group. The owner needs to approve the request before the student can see private posts.</textarea>
-                                <p class="field-help">Be specific about the actor and desired outcome. <span id="requirement-count"></span></p>
-                                <button id="generate-story" class="request-button request-button-primary full-width" type="button">Generate User Story</button><p class="field-help">Demo only: shows a sample draft; no AI service is connected.</p>
+                            <form id="ai-requirement-form" class="panel" novalidate aria-busy="false">
+                                <h3>1. Describe the requirement</h3>
+                                <p class="panel-subtitle">Include the user, their goal, and any important constraints.</p>
+                                <label class="field-label" for="story-requirement">Requirement</label>
+                                <textarea id="story-requirement" rows="7" maxlength="2000" required aria-describedby="requirement-help" placeholder="For example: Students can request access to a study group. The owner must approve them before they can see private posts."></textarea>
+                                <p id="requirement-help" class="field-help">Up to 2,000 characters. <span id="requirement-count"></span></p>
+                                <button id="generate-story" class="request-button request-button-primary full-width" type="submit" disabled>Generate User Story</button>
+                                <p class="field-help">Gemini creates an unsaved draft. Review and accept it to add it to your project.</p>
+                            </form>
+                            <article class="panel"><h3>Destination project</h3>
+                                <p id="assistant-project-name" class="panel-copy">No project selected</p>
+                                <p id="assistant-project-help" class="field-help">Choose or create a project before generating a story.</p>
+                                <a class="request-button" href="#projects">Choose project</a>
                             </article>
-                            <article class="panel grow"><h3>Project context</h3><p class="panel-subtitle">Context helps the assistant create a more relevant draft.</p><label class="field-label" for="product-area">Product area</label><select id="product-area"><option>Study Groups</option></select><label class="field-label" for="primary-user">Primary user</label><select id="primary-user"><option>University student</option></select></article>
                         </div>
-                        <article class="panel"><h3>2. Review AI-generated story</h3><p class="panel-subtitle">Check the wording and acceptance criteria before adding this item to the backlog.</p>
-                            <div class="draft-story"><div class="panel-heading"><h4>Suggested user story</h4><span class="status-badge">Priority: Medium</span></div><label class="sr-only" for="suggested-story">Suggested story text</label><textarea id="suggested-story" rows="5">As a university student,
-I want to request access to a public study group,
-so that I can participate after the group owner approves me.</textarea></div>
-                            <div class="panel-heading"><h4>Suggested acceptance criteria</h4><span class="muted">4 criteria</span></div>
-                            <ul class="criteria-list"><li>Given I am viewing a public study group, when I select Join, then my request is sent to the group owner.</li><li>The group owner receives a notification containing my name and study interests.</li><li>I see a Pending status until the owner approves or declines the request.</li><li>I cannot submit a second request while one is pending.</li></ul>
-                            <div class="panel-action action-row"><span class="field-help">Review the sample output for accuracy before saving.</span><button id="add-draft" class="request-button request-button-primary" type="button">Add to Backlog</button></div>
+                        <article class="panel">
+                            <h3>2. Review the generated story</h3>
+                            <p class="panel-subtitle">Edit the details, choose the final estimate, then accept or reject the suggestion.</p>
+                            <p id="ai-review-empty" class="empty-notice">Generate a story to review its title, wording, criteria and estimate.</p>
+                            <form id="ai-review-form" hidden novalidate aria-busy="false">
+                                <fieldset id="ai-review-fields" class="assistant-fields" disabled>
+                                    <legend class="sr-only">Review the generated story</legend>
+                                    <label class="field-label" for="suggested-title">Title</label>
+                                    <input id="suggested-title" type="text" maxlength="200" required>
+                                    <label class="field-label" for="suggested-story">User story</label>
+                                    <textarea id="suggested-story" rows="5" maxlength="500" required></textarea>
+                                    <label class="field-label" for="suggested-criteria">Acceptance criteria</label>
+                                    <textarea id="suggested-criteria" rows="8" required aria-describedby="criteria-help"></textarea>
+                                    <p id="criteria-help" class="field-help">Use one criterion per line. You can edit or remove criteria before saving.</p>
+                                    <div class="form-grid">
+                                        <div><label class="field-label" for="suggested-priority">Priority</label><select id="suggested-priority"><option value="LOW">Low</option><option value="MEDIUM">Medium</option><option value="HIGH">High</option></select></div>
+                                        <div><label class="field-label" for="suggested-points">Final story points</label><select id="suggested-points"><option value="">Leave unestimated</option><option>1</option><option>2</option><option>3</option><option>5</option><option>8</option><option>13</option><option>21</option></select></div>
+                                    </div>
+                                    <div class="assistant-estimate">
+                                        <h4 id="ai-suggested-points">No AI estimate supplied</h4>
+                                        <p id="ai-estimation-reason" class="panel-copy"></p>
+                                        <button id="apply-draft-estimate" type="button" class="request-button">Use suggested points</button>
+                                        <p class="field-help">AI estimates are optional. Your team chooses the final value.</p>
+                                    </div>
+                                    <div class="panel-action action-row">
+                                        <button id="reject-draft" class="request-button" type="button">Reject suggestion</button>
+                                        <button id="add-draft" class="request-button request-button-primary" type="submit">Accept and save to backlog</button>
+                                    </div>
+                                </fieldset>
+                            </form>
+                            <a class="request-button spaced-button" href="#backlog">View saved backlog</a>
                         </article>
                     </div>
                 </section>
 
                 <section id="sprint-planning" class="page" aria-labelledby="planning-title" hidden>
                     <div class="page-heading"><h2 id="planning-title">Sprint Planning &amp; Planning Poker</h2><p>Backlog refinement &amp; estimation session · persistent story points</p></div>
+                    <article class="panel spaced-button">
+                        <h3>Sprint destination</h3>
+                        <label class="field-label" for="planning-sprint-select">Choose a sprint</label>
+                        <select id="planning-sprint-select" disabled><option value="">Select a project first</option></select>
+                        <p id="planning-sprint-summary" class="field-help">Choose the sprint that should receive the story.</p>
+                        <details><summary>Create a sprint</summary>
+                            <form id="sprint-form">
+                                <label class="field-label" for="sprint-name">Sprint name</label><input id="sprint-name" type="text" maxlength="100" required>
+                                <label class="field-label" for="sprint-goal">Sprint goal</label><textarea id="sprint-goal" rows="2" maxlength="1000"></textarea>
+                                <div class="form-grid">
+                                    <div><label class="field-label" for="sprint-start-date">Start date</label><input id="sprint-start-date" type="date" required></div>
+                                    <div><label class="field-label" for="sprint-end-date">End date</label><input id="sprint-end-date" type="date" required></div>
+                                </div>
+                                <p id="sprint-create-error" class="request-message request-message-error" role="alert"></p>
+                                <button id="create-sprint" class="request-button request-button-primary spaced-button" type="submit" disabled>Create sprint</button>
+                            </form>
+                        </details>
+                    </article>
                     <article class="panel selected-story">
                         <h3>Selected user story</h3>
                         <label class="field-label" for="planning-story-select">Choose a backlog story</label>
@@ -209,9 +261,18 @@ so that I can participate after the group owner approves me.</textarea></div>
                     </article>
                     <div class="planning-grid">
                         <article class="panel"><h3>Team estimates</h3><p id="voting-description" class="panel-subtitle">Votes are revealed. Discuss the difference before agreeing a final estimate.</p><div id="team-estimates" class="estimate-grid"></div>
-                            <fieldset class="vote-fieldset"><legend>Your estimate</legend><p id="selected-estimate" role="status">Selected: 5 points</p><div id="vote-options" class="vote-options" role="group" aria-label="Choose your estimate"></div></fieldset>
+                            <fieldset class="vote-fieldset"><legend>Your estimate</legend><p id="selected-estimate" role="status">Choose an estimate</p><div id="vote-options" class="vote-options" role="group" aria-label="Choose your estimate"></div></fieldset>
+                            <button id="use-estimate" class="request-button full-width" type="button" disabled>Save Estimate</button>
                         </article>
-                        <article class="panel"><h3>AI-generated estimate</h3><p class="panel-subtitle">Comparable stories and acceptance criteria were considered. Sample analysis only.</p><div class="estimate-suggestion"><h4>Suggested estimate</h4><strong>5</strong><span>story points</span></div><h4>Why 5 points?</h4><p class="panel-copy">The story includes a request workflow, a new Pending state, one notification, and duplicate-request validation. Similar stories averaged 4.7 points.</p><div class="panel-action"><p class="field-help">Confidence: Medium · Team range: 3–8</p><button id="use-estimate" class="request-button full-width" type="button">Use 5 as Final Estimate</button></div></article>
+                        <article class="panel"><h3>AI-assisted estimate</h3>
+                            <p class="panel-subtitle">Request an estimate based on the selected story and its acceptance criteria.</p>
+                            <button id="request-estimate" class="request-button full-width" type="button" disabled>Suggest estimate with AI</button>
+                            <p id="ai-estimate-status" class="field-help" role="status" aria-live="polite"></p>
+                            <p id="ai-estimate-error" class="request-message request-message-error" role="alert"></p>
+                            <div class="estimate-suggestion"><h4>Suggested estimate</h4><strong id="ai-estimate-value">—</strong><span>story points</span></div>
+                            <p id="ai-estimate-reason" class="panel-copy">No estimate requested.</p>
+                            <div class="panel-action"><p class="field-help">Apply the suggestion to your selection, then save your team's final estimate.</p><button id="apply-ai-estimate" class="request-button full-width" type="button" disabled>Use suggested estimate</button></div>
+                        </article>
                     </div>
                 </section>
 
@@ -327,27 +388,27 @@ so that I can participate after the group owner approves me.</textarea></div>
                     </form>
                 </dialog>
                 <dialog id="sprint-dialog" aria-labelledby="sprint-dialog-title" aria-describedby="sprint-dialog-description">
-                    <form id="sprint-form" novalidate>
+                    <form id="sprint-dialog-form" novalidate>
                         <h2 id="sprint-dialog-title">Create Sprint</h2>
                         <p id="sprint-dialog-description" class="field-help">Create a sprint in the selected project. It is saved when the backend confirms success.</p>
-                        <p id="sprint-form-error" class="request-message request-message-error" role="alert" aria-atomic="true"></p>
-                        <fieldset id="sprint-form-fields" class="project-form-fields">
-                            <label class="field-label" for="sprint-name">Sprint name (required)</label>
-                            <input id="sprint-name" name="name" type="text" maxlength="100" required aria-describedby="sprint-name-error" autocomplete="off" placeholder="e.g. Sprint 5">
-                            <p id="sprint-name-error" class="project-field-error" role="alert"></p>
-                            <label class="field-label" for="sprint-goal">Sprint goal (optional)</label>
-                            <textarea id="sprint-goal" name="goal" rows="3" maxlength="500" aria-describedby="sprint-goal-error"></textarea>
-                            <p id="sprint-goal-error" class="project-field-error" role="alert"></p>
+                        <p id="sprint-dialog-form-error" class="request-message request-message-error" role="alert" aria-atomic="true"></p>
+                        <fieldset id="sprint-dialog-form-fields" class="project-form-fields">
+                            <label class="field-label" for="sprint-dialog-name">Sprint name (required)</label>
+                            <input id="sprint-dialog-name" name="name" type="text" maxlength="100" required aria-describedby="sprint-dialog-name-error" autocomplete="off" placeholder="e.g. Sprint 5">
+                            <p id="sprint-dialog-name-error" class="project-field-error" role="alert"></p>
+                            <label class="field-label" for="sprint-dialog-goal">Sprint goal (optional)</label>
+                            <textarea id="sprint-dialog-goal" name="goal" rows="3" maxlength="500" aria-describedby="sprint-dialog-goal-error"></textarea>
+                            <p id="sprint-dialog-goal-error" class="project-field-error" role="alert"></p>
                             <div class="form-grid">
                                 <div>
-                                    <label class="field-label" for="sprint-start">Start date (required)</label>
-                                    <input id="sprint-start" name="startDate" type="date" required aria-describedby="sprint-startDate-error">
-                                    <p id="sprint-startDate-error" class="project-field-error" role="alert"></p>
+                                    <label class="field-label" for="sprint-dialog-start">Start date (required)</label>
+                                    <input id="sprint-dialog-start" name="startDate" type="date" required aria-describedby="sprint-dialog-startDate-error">
+                                    <p id="sprint-dialog-startDate-error" class="project-field-error" role="alert"></p>
                                 </div>
                                 <div>
-                                    <label class="field-label" for="sprint-end">End date (required)</label>
-                                    <input id="sprint-end" name="endDate" type="date" required aria-describedby="sprint-endDate-error">
-                                    <p id="sprint-endDate-error" class="project-field-error" role="alert"></p>
+                                    <label class="field-label" for="sprint-dialog-end">End date (required)</label>
+                                    <input id="sprint-dialog-end" name="endDate" type="date" required aria-describedby="sprint-dialog-endDate-error">
+                                    <p id="sprint-dialog-endDate-error" class="project-field-error" role="alert"></p>
                                 </div>
                             </div>
                             <div class="panel-action action-row">
@@ -358,11 +419,13 @@ so that I can participate after the group owner approves me.</textarea></div>
                     </form>
                 </dialog>
             </main>
-            <footer class="app-footer">Clickable prototype · Mock data and simulated AI <span>University project · UI prototype</span><a href="jira-mockups/">Jira ticket mockups</a></footer>
+            <footer class="app-footer">AI Project Coach <span>University project · Review AI suggestions before saving</span><a href="jira-mockups/">Jira ticket mockups</a></footer>
         </div>
     </div>
     <script src="js/project-service.js"></script>
     <script src="js/app.js"></script>
+    <script src="js/ai-story-workflow.js"></script>
+    <script src="js/story-assistant.js"></script>
     <script src="js/projects.js"></script>
 </body>
 </html>

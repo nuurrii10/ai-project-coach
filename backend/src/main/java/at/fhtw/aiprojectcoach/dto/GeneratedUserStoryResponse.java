@@ -6,6 +6,8 @@ import at.fhtw.aiprojectcoach.entity.Priority;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Size;
 
 import java.util.List;
@@ -24,10 +26,20 @@ public record GeneratedUserStoryResponse(
         @NotEmpty(message = "Acceptance criteria must not be empty")
         @Size(min = 2, max = 6,
               message = "There must be between 2 and 6 acceptance criteria")
-        List<@NotBlank(message = "Acceptance criterion must not be empty") String> acceptanceCriteria,
+        List<@NotBlank(message = "Acceptance criterion must not be empty")
+             @Size(max = 1000, message = "Acceptance criterion must be at most 1000 characters") String> acceptanceCriteria,
 
         @NotNull(message = "Priority must be set")
-        Priority priority
+        Priority priority,
+
+        @NotNull(message = "Suggested story points must be set")
+        @Min(value = 1, message = "Suggested story points must be at least 1")
+        @Max(value = 21, message = "Suggested story points must be at most 21")
+        Integer suggestedStoryPoints,
+
+        @NotBlank(message = "Estimation reason must not be empty")
+        @Size(max = 500, message = "Estimation reason must be at most 500 characters")
+        String estimationReason
 
 ) {
 }

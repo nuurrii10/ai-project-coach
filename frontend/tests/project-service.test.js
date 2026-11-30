@@ -7,7 +7,7 @@ const vm = require('node:vm');
 const source = readFileSync(join(__dirname, '../js/project-service.js'), 'utf8');
 
 function services(fetch) {
-    const context = vm.createContext({ fetch, console: { error() {} } });
+    const context = vm.createContext({ fetch, AbortController, setTimeout, clearTimeout, console: { error() {} } });
     vm.runInContext(source, context);
     return vm.runInContext('({ projectService, userStoryService, sprintService })', context);
 }
