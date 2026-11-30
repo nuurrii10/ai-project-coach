@@ -1101,11 +1101,18 @@ async function renderSprintBoard() {
         if (!isCurrent()) return;
         const filtered = stories.filter((story) => !priority || story.priority === priority);
         const statusColumns = [['BACKLOG', 'To Do'], ['IN_PROGRESS', 'In Progress'], ['REVIEW', 'Review / Test'], ['DONE', 'Done']];
-        statusColumns.forEach(([status, label], index) => {
+        const hasUnknownStatus = filtered.some((story) => {
+            const normalized = (story.status || 'BACKLOG').toUpperCase();
+            return !statusColumns.some(([value]) => value === normalized || (value === 'DONE' && normalized === 'COMPLETED'));
+        });
+        const boardColumns = hasUnknownStatus ? [...statusColumns, ['OTHER', 'Other statuses']] : statusColumns;
+        boardColumns.forEach(([status, label], index) => {
             const column = makeElement('section', undefined, 'board-column');
             const matching = filtered.filter((story) => {
                 const normalized = (story.status || 'BACKLOG').toUpperCase();
-                return normalized === status || (status === 'DONE' && normalized === 'COMPLETED');
+                return status === 'OTHER'
+                    ? !statusColumns.some(([value]) => value === normalized || (value === 'DONE' && normalized === 'COMPLETED'))
+                    : normalized === status || (status === 'DONE' && normalized === 'COMPLETED');
             });
             const heading = makeElement('h3', `${label} `);
             heading.id = `board-column-${index}`;
@@ -1120,12 +1127,15 @@ async function renderSprintBoard() {
                 const statusSelect = makeElement('select');
                 statusSelect.setAttribute('aria-label', `Status for ${story.title}`);
                 statusSelect.dataset.boardStory = String(story.id);
-                statusColumns.forEach(([value, statusLabel]) => {
+                const originalStatus = story.status === 'COMPLETED' ? 'DONE' : story.status || 'BACKLOG';
+                const options = status === 'OTHER'
+                    ? [[originalStatus, formatStoryStatus(story.status)], ...statusColumns]
+                    : statusColumns;
+                options.forEach(([value, statusLabel]) => {
                     const option = makeElement('option', statusLabel);
                     option.value = value;
                     statusSelect.append(option);
                 });
-                const originalStatus = story.status === 'COMPLETED' ? 'DONE' : story.status || 'BACKLOG';
                 statusSelect.value = originalStatus;
                 restrictStatusOptions(statusSelect, story);
                 const removeButton = makeElement('button', 'Remove from sprint', 'request-button');

@@ -371,3 +371,24 @@ test('failed board status writes restore the persisted value and permit a retry'
     assert.equal(calls, 2);
     assert.equal(ui.evaluate('backlogStories[0].status'), 'DONE');
 });
+
+test('keeps unknown legacy statuses visible in an Other statuses board column', async () => {
+    const legacyStory = story(1, { sprintId: 10, status: 'BLOCKED', storyPoints: 5 });
+    const ui = workspace({
+        userStoryService: { list: async () => [{ ...legacyStory }] },
+        sprintService: {
+            list: async () => [sprint(10)],
+            listStories: async () => [{ ...legacyStory }],
+            statistics: async () => statistics({ plannedStoryPoints: 5 })
+        }
+    });
+    await ui.selectProject(1);
+    await ui.evaluate("chooseSprint('10')");
+    const columns = ui.get('board-columns').children;
+    assert.equal(columns.length, 5);
+    assert.match(columns[4].textContent, /Other statuses/);
+    const statusSelect = columns[4].querySelector('select');
+    assert.equal(statusSelect.value, 'BLOCKED');
+    assert.match(statusSelect.children[0].textContent, /BLOCKED/);
+    assert.match(columns[4].textContent, /Story 1/);
+});
