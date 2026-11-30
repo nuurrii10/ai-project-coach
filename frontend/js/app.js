@@ -413,6 +413,17 @@ document.querySelector('#cancel-story').addEventListener('click', () => {
 });
 storyDialog.addEventListener('cancel', (event) => { if (storySaving) event.preventDefault(); });
 
+// The backend sends the statuses a story may move to next (forward one column, back any number).
+// Options outside that list are disabled so the user cannot pick a transition the server rejects.
+function restrictStatusOptions(select, story) {
+    const allowed = Array.isArray(story.allowedStatuses) && story.allowedStatuses.length
+        ? story.allowedStatuses
+        : null;
+    Array.from(select.options).forEach((option) => {
+        option.disabled = allowed !== null && !allowed.includes(option.value) && option.value !== select.value;
+    });
+}
+
 function openStoryEditor(story) {
     editingStoryId = story.id;
     storyForm.reset();
@@ -421,6 +432,7 @@ function openStoryEditor(story) {
     document.querySelector('#new-story-priority').value = story.priority || 'MEDIUM';
     document.querySelector('#new-story-points').value = story.storyPoints ?? '';
     document.querySelector('#new-story-status').value = story.status || 'BACKLOG';
+    restrictStatusOptions(document.querySelector('#new-story-status'), story);
     manualCriteria = (story.acceptanceCriteria || '').split(/\r?\n/).filter(Boolean);
     renderManualCriteria();
     document.querySelector('#story-dialog-title').textContent = 'Edit User Story';
@@ -760,7 +772,7 @@ async function refreshSprintBoard() {
         select.replaceChildren();
         if (!sprints.length) {
             select.append(makeElement('option', 'No sprint available'));
-            document.querySelector('#board-title-subtitle').textContent = 'Create a sprint through Sprint Planning';
+            document.querySelector('#board-title-subtitle').textContent = 'No sprint yet. Use “Create Sprint” to plan the first one.';
             document.querySelector('#board-count').textContent = '0 stories';
             return;
         }
@@ -830,6 +842,7 @@ async function renderSprintBoard() {
                 statusSelect.value = ['COMPLETED'].includes((story.status || '').toUpperCase())
                     ? 'DONE'
                     : story.status || 'BACKLOG';
+                restrictStatusOptions(statusSelect, story);
                 statusSelect.addEventListener('change', async () => {
                     statusSelect.disabled = true;
                     try {
@@ -862,6 +875,110 @@ document.querySelector('#board-sprint-select').addEventListener('change', (event
     renderSprintBoard();
 });
 document.querySelector('#board-priority').addEventListener('change', renderSprintBoard);
+
+// Create Sprint dialog: validates locally, saves via the API and keeps all entries if saving fails.
+const sprintDialog = document.querySelector('#sprint-dialog');
+const sprintForm = document.querySelector('#sprint-form');
+const sprintFields = {
+    name: document.querySelector('#sprint-name'),
+    goal: document.querySelector('#sprint-goal'),
+    startDate: document.querySelector('#sprint-start'),
+    endDate: document.querySelector('#sprint-end')
+};
+let sprintSaving = false;
+
+function setSprintFieldError(field, message) {
+    const errorElement = document.querySelector(`#sprint-${field}-error`);
+    if (errorElement) errorElement.textContent = message || '';
+    if (sprintFields[field]) {
+        if (message) sprintFields[field].setAttribute('aria-invalid', 'true');
+        else sprintFields[field].removeAttribute('aria-invalid');
+    }
+}
+
+function clearSprintErrors() {
+    Object.keys(sprintFields).forEach((field) => setSprintFieldError(field, ''));
+    document.querySelector('#sprint-form-error').textContent = '';
+}
+
+function validateSprintForm() {
+    const errors = {};
+    const name = sprintFields.name.value.trim();
+    if (!name) errors.name = 'Enter a sprint name.';
+    else if (name.length > 100) errors.name = 'The sprint name must be at most 100 characters.';
+    if (sprintFields.goal.value.length > 500) errors.goal = 'The sprint goal must be at most 500 characters.';
+    if (!sprintFields.startDate.value) errors.startDate = 'Choose a start date.';
+    if (!sprintFields.endDate.value) errors.endDate = 'Choose an end date.';
+    if (sprintFields.startDate.value && sprintFields.endDate.value
+        && sprintFields.endDate.value < sprintFields.startDate.value) {
+        errors.endDate = 'The end date must not be before the start date.';
+    }
+    return errors;
+}
+
+document.querySelector('#create-sprint').addEventListener('click', () => {
+    if (!currentStoryProjectId) {
+        document.querySelector('#board-count').textContent = 'Select a project before creating a sprint.';
+        return;
+    }
+    // Keep entries from an earlier failed attempt; only prefill an empty form.
+    if (!sprintFields.name.value && !sprintFields.startDate.value) {
+        const today = new Date();
+        sprintFields.startDate.value = today.toISOString().slice(0, 10);
+        sprintFields.endDate.value = new Date(today.getTime() + 13 * 86400000).toISOString().slice(0, 10);
+    }
+    clearSprintErrors();
+    sprintDialog.showModal();
+    sprintFields.name.focus();
+});
+
+document.querySelector('#cancel-sprint').addEventListener('click', () => {
+    if (!sprintSaving) sprintDialog.close();
+});
+sprintDialog.addEventListener('cancel', (event) => { if (sprintSaving) event.preventDefault(); });
+
+sprintForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (sprintSaving) return;
+    clearSprintErrors();
+
+    const errors = validateSprintForm();
+    if (Object.keys(errors).length) {
+        Object.entries(errors).forEach(([field, message]) => setSprintFieldError(field, message));
+        sprintFields[Object.keys(errors)[0]].focus();
+        return;
+    }
+
+    const projectId = currentStoryProjectId;
+    const saveButton = document.querySelector('#save-sprint');
+    sprintSaving = true;
+    sprintForm.setAttribute('aria-busy', 'true');
+    document.querySelector('#sprint-form-fields').disabled = true;
+    saveButton.textContent = 'Saving…';
+    try {
+        const sprint = await sprintService.create(projectId, {
+            name: sprintFields.name.value.trim(),
+            goal: sprintFields.goal.value.trim() || null,
+            startDate: sprintFields.startDate.value,
+            endDate: sprintFields.endDate.value
+        });
+        sprintForm.reset();
+        sprintDialog.close();
+        boardSprintId = sprint.id;
+        previewMessage(`${sprint.name} was created and saved.`);
+        await Promise.all([refreshSprintBoard(), refreshDashboard()]);
+    } catch (error) {
+        // Map backend field errors (e.g. {"name": "..."}) onto the matching inputs.
+        Object.entries(error.fieldErrors || {}).forEach(([field, message]) => setSprintFieldError(field, message));
+        document.querySelector('#sprint-form-error').textContent =
+            `The sprint could not be saved. Your entries are still here. ${error.message}`;
+    } finally {
+        sprintSaving = false;
+        sprintForm.setAttribute('aria-busy', 'false');
+        document.querySelector('#sprint-form-fields').disabled = false;
+        saveButton.textContent = 'Create Sprint';
+    }
+});
 
 document.querySelector('#start-retro').addEventListener('click', () => {
     document.querySelector('#team-retrospective').hidden = false;

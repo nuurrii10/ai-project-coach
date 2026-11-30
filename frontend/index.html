@@ -51,6 +51,7 @@
                     <span class="status-badge header-action" data-page="story-assistant" hidden>AI-assisted demo draft</span>
                     <button class="request-button header-action" data-page="sprint-planning" id="end-voting" type="button" hidden>End Voting</button>
                     <button class="request-button request-button-primary header-action" data-page="sprint-planning" id="add-to-sprint" type="button" hidden>Add to Sprint 5</button>
+                    <button class="request-button header-action" data-page="sprint-board" id="create-sprint" type="button" hidden>Create Sprint</button>
                     <a class="request-button request-button-primary header-action" data-page="sprint-board" href="#backlog" hidden>Add Story</a>
                     <button class="request-button header-action" data-page="ai-coach" id="export-summary" type="button" hidden>Export Summary</button>
                     <button class="request-button request-button-primary header-action" data-page="ai-coach" id="start-retro" type="button" hidden>Start Team Retrospective</button>
@@ -321,6 +322,37 @@ so that I can participate after the group owner approves me.</textarea></div>
                             <div class="panel-action action-row">
                                 <button id="cancel-project" class="request-button" type="button">Cancel</button>
                                 <button id="save-project" class="request-button request-button-primary" type="submit">Create Project</button>
+                            </div>
+                        </fieldset>
+                    </form>
+                </dialog>
+                <dialog id="sprint-dialog" aria-labelledby="sprint-dialog-title" aria-describedby="sprint-dialog-description">
+                    <form id="sprint-form" novalidate>
+                        <h2 id="sprint-dialog-title">Create Sprint</h2>
+                        <p id="sprint-dialog-description" class="field-help">Create a sprint in the selected project. It is saved when the backend confirms success.</p>
+                        <p id="sprint-form-error" class="request-message request-message-error" role="alert" aria-atomic="true"></p>
+                        <fieldset id="sprint-form-fields" class="project-form-fields">
+                            <label class="field-label" for="sprint-name">Sprint name (required)</label>
+                            <input id="sprint-name" name="name" type="text" maxlength="100" required aria-describedby="sprint-name-error" autocomplete="off" placeholder="e.g. Sprint 5">
+                            <p id="sprint-name-error" class="project-field-error" role="alert"></p>
+                            <label class="field-label" for="sprint-goal">Sprint goal (optional)</label>
+                            <textarea id="sprint-goal" name="goal" rows="3" maxlength="500" aria-describedby="sprint-goal-error"></textarea>
+                            <p id="sprint-goal-error" class="project-field-error" role="alert"></p>
+                            <div class="form-grid">
+                                <div>
+                                    <label class="field-label" for="sprint-start">Start date (required)</label>
+                                    <input id="sprint-start" name="startDate" type="date" required aria-describedby="sprint-startDate-error">
+                                    <p id="sprint-startDate-error" class="project-field-error" role="alert"></p>
+                                </div>
+                                <div>
+                                    <label class="field-label" for="sprint-end">End date (required)</label>
+                                    <input id="sprint-end" name="endDate" type="date" required aria-describedby="sprint-endDate-error">
+                                    <p id="sprint-endDate-error" class="project-field-error" role="alert"></p>
+                                </div>
+                            </div>
+                            <div class="panel-action action-row">
+                                <button id="cancel-sprint" class="request-button" type="button">Cancel</button>
+                                <button id="save-sprint" class="request-button request-button-primary" type="submit">Create Sprint</button>
                             </div>
                         </fieldset>
                     </form>

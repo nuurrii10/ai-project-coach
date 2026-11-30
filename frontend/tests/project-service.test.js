@@ -136,3 +136,41 @@ test('updates and assigns persisted story points and sprint data', async () => {
     assert.equal(requests[0].options.method, 'PATCH');
     assert.deepEqual(JSON.parse(requests[0].options.body), { storyPoints: 8 });
 });
+
+test('shows the backend problem detail and exposes field errors', async () => {
+    const api = services(async () => response({
+        title: 'Validation failed',
+        status: 400,
+        detail: 'name: Sprint name must not be empty',
+        errors: { name: 'Sprint name must not be empty' }
+    }, 400));
+    await assert.rejects(api.sprintService.create(1, {}), (error) => {
+        assert.match(error.message, /Sprint name must not be empty \(HTTP 400\)/);
+        assert.equal(error.status, 400);
+        assert.equal(error.fieldErrors.name, 'Sprint name must not be empty');
+        return true;
+    });
+});
+
+test('reports forbidden status transitions with the allowed statuses', async () => {
+    const api = services(async (url, options) => {
+        assert.equal(url, 'http://localhost:8080/api/user-stories/5/status');
+        assert.equal(options.method, 'PATCH');
+        return response({
+            title: 'Status change not allowed',
+            status: 409,
+            detail: 'A story cannot move from BACKLOG to DONE. Allowed next statuses: [BACKLOG, IN_PROGRESS]',
+            allowedStatuses: ['BACKLOG', 'IN_PROGRESS']
+        }, 409);
+    });
+    await assert.rejects(api.userStoryService.updateStatus(5, 'DONE'), (error) => {
+        assert.match(error.message, /cannot move from BACKLOG to DONE.*HTTP 409/);
+        assert.deepEqual(error.problem.allowedStatuses, ['BACKLOG', 'IN_PROGRESS']);
+        return true;
+    });
+});
+
+test('falls back to a generic message when the error body is not JSON', async () => {
+    const api = services(async () => ({ ok: false, status: 409, json: async () => { throw new SyntaxError('no json'); } }));
+    await assert.rejects(api.projectService.list(), /conflicts with the current state.*HTTP 409/);
+});

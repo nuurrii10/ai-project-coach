@@ -68,11 +68,14 @@ public class UserStoryController {
     }
 
     public record UpdateStoryPointsRequest(
-            @NotNull @Min(0) Integer storyPoints
+            @NotNull(message = "Story points must be set")
+            @Min(value = 0, message = "Story points must not be negative") Integer storyPoints
     ) {}
 
     public record UpdateStoryStatusRequest(
-            @NotNull @Pattern(regexp = "BACKLOG|IN_PROGRESS|REVIEW|DONE")
+            @NotNull(message = "Status must be set")
+            @Pattern(regexp = "BACKLOG|IN_PROGRESS|REVIEW|DONE",
+                    message = "Status must be one of BACKLOG, IN_PROGRESS, REVIEW, DONE")
             String status
     ) {}
 
