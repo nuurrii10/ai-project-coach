@@ -350,6 +350,273 @@ function makeElement(tag, text, className) {
     return element;
 }
 
+let teamState = null;
+const pendingAssigneeChanges = new Set();
+
+function currentTeam() {
+    return teamState && isCurrentProject(teamState.context)
+        ? teamState : null;
+}
+
+async function loadProjectMembers() {
+    const context = projectContext();
+
+    const state = {
+        context,
+        members: [],
+        loading: Boolean(context.id),
+        loaded: false,
+        busy: false,
+        error: ''
+    };
+
+    teamState = state;
+    renderProjectTeam();
+    renderBacklog();
+
+    if (!context.id) return;
+
+    try {
+        state.members = await projectMemberService.list(context.id);
+        state.loaded = true;
+    } catch (error) {
+        state.error = error.message;
+    } finally {
+        state.loading = false;
+
+        if (currentTeam() === state) {
+            renderProjectTeam();
+            renderBacklog();
+        }
+    }
+}
+
+async function changeProjectTeam(operation) {
+    const state = currentTeam();
+
+    if (!state || state.busy) return;
+
+    const context = state.context;
+    state.busy = true;
+    state.error = '';
+
+    renderProjectTeam();
+    renderBacklog();
+
+    try {
+        await operation();
+
+        if (!isCurrentProject(context)) return;
+
+        await loadProjectStories();
+
+        if (!isCurrentProject(context)) return;
+
+        await loadProjectMembers();
+
+        if (isCurrentProject(context)) {
+            await renderSprintBoard();
+        }
+    } catch (error) {
+        state.error = error.message;
+    } finally {
+        state.busy = false;
+
+        if (currentTeam() === state) {
+            renderProjectTeam();
+            renderBacklog();
+        }
+    }
+}
+
+function renderProjectTeam() {
+    const table = document.querySelector('#backlog-rows')
+        ?.closest?.('table');
+
+    if (!table) return;
+
+    let panel = document.querySelector('#project-team-panel');
+
+    if (!panel) {
+        panel = makeElement('section');
+        panel.id = 'project-team-panel';
+        panel.style.marginBottom = '1.5rem';
+        table.before(panel);
+    }
+
+    panel.replaceChildren(makeElement('h3', 'Project Team'));
+
+    const context = projectContext();
+    const state = currentTeam();
+
+    if (!context.id) {
+        panel.append(makeElement('p', 'Select a project first.'));
+        return;
+    }
+
+    if (!state || state.loading) {
+        panel.append(makeElement('p', 'Loading team members…'));
+        return;
+    }
+
+    if (state.error) {
+        panel.append(makeElement('p', state.error));
+
+        const retryButton = makeElement(
+            'button', 'Reload team', 'request-button'
+        );
+
+        retryButton.addEventListener('click', loadProjectMembers);
+        panel.append(retryButton);
+    }
+
+    const form = makeElement('form');
+    const input = makeElement('input');
+    input.placeholder = 'Team member name';
+    input.required = true;
+    input.maxLength = 150;
+    input.disabled = state.busy;
+
+    const addButton = makeElement(
+        'button', 'Add Member', 'request-button'
+    );
+
+    addButton.type = 'submit';
+    addButton.disabled = state.busy;
+
+    form.append(input, addButton);
+
+    form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+
+        const name = input.value.trim();
+        if (!name) return;
+
+        await changeProjectTeam(() =>
+            projectMemberService.add(context.id, name)
+        );
+    });
+
+    panel.append(form);
+
+    const list = makeElement('ul');
+
+    state.members.forEach((member) => {
+        const item = makeElement('li');
+        const removeButton = makeElement(
+            'button', 'Remove', 'request-button'
+        );
+
+        removeButton.type = 'button';
+        removeButton.disabled = state.busy;
+
+        removeButton.addEventListener('click', async () => {
+            if (!window.confirm(
+                `Remove ${member.name} from this project?`
+            )) return;
+
+            await changeProjectTeam(() =>
+                projectMemberService.remove(context.id, member.id)
+            );
+        });
+
+        item.append(
+            makeElement('span', `${member.name} `),
+            removeButton
+        );
+
+        list.append(item);
+    });
+
+    if (!state.members.length) {
+        list.append(makeElement('li', 'No team members yet.'));
+    }
+
+    panel.append(list);
+}
+
+function makeAssigneeControl(story) {
+    const context = projectContext();
+    const state = currentTeam();
+
+    const label = makeElement('label');
+    const select = makeElement('select');
+
+    label.append(makeElement('span', 'Assignee: '));
+
+    select.setAttribute('aria-label', `Assignee for ${story.title}`);
+
+    const unassigned = makeElement('option', 'Unassigned');
+    unassigned.value = '';
+    select.append(unassigned);
+
+    const members = state?.members || [];
+
+    members.forEach((member) => {
+        const option = makeElement('option', member.name);
+        option.value = String(member.id);
+        select.append(option);
+    });
+
+    if (story.assigneeId != null &&
+        !members.some((member) =>
+            String(member.id) === String(story.assigneeId))) {
+
+        const option = makeElement(
+            'option', story.assigneeName || 'Assigned member'
+        );
+
+        option.value = String(story.assigneeId);
+        select.append(option);
+    }
+
+    select.value = String(story.assigneeId ?? '');
+
+    const key = `${context.version}:${story.id}`;
+
+    select.disabled = !state?.loaded ||
+        state.busy || pendingAssigneeChanges.has(key);
+
+    select.addEventListener('change', async () => {
+        if (!isCurrentProject(context)) return;
+
+        const memberId = select.value;
+
+        pendingAssigneeChanges.add(key);
+        select.disabled = true;
+
+        try {
+            if (memberId) {
+                await storyAssignmentService.assign(story.id, memberId);
+            } else {
+                await storyAssignmentService.unassign(story.id);
+            }
+
+            if (isCurrentProject(context)) {
+                await loadProjectStories();
+
+                if (isCurrentProject(context)) {
+                    await renderSprintBoard();
+                }
+            }
+        } catch (error) {
+            if (isCurrentProject(context)) {
+                document.querySelector('#backlog-error')
+                    .textContent = error.message;
+            }
+        } finally {
+            pendingAssigneeChanges.delete(key);
+
+            if (isCurrentProject(context)) {
+                renderBacklog();
+            }
+        }
+    });
+
+    label.append(select);
+    return label;
+}
+
 function renderBacklog() {
     const query = document.querySelector('#backlog-search').value.trim().toLowerCase();
     const priority = document.querySelector('#backlog-priority').value.toUpperCase();
@@ -371,7 +638,7 @@ function renderBacklog() {
         editButton.type = 'button';
         editButton.setAttribute('aria-label', `Edit ${story.title}`);
         editButton.addEventListener('click', () => openStoryEditor(story));
-        actionsCell.append(editButton);
+        actionsCell.append(editButton, makeAssigneeControl(story));
         row.append(statusCell, actionsCell);
         rows.append(row);
     });
@@ -434,6 +701,7 @@ window.addEventListener('project-selected', (event) => {
     refreshDashboard();
     loadProjectStories();
     loadProjectSprints();
+    loadProjectMembers();
 });
 window.addEventListener('user-story-saved', async (event) => {
     const { story, projectId, projectName } = event.detail;
@@ -448,7 +716,7 @@ document.querySelector('#reload-stories').addEventListener('click', loadProjectS
 ['#backlog-search', '#backlog-priority', '#backlog-status'].forEach((selector) => {
     document.querySelector(selector).addEventListener('input', renderBacklog);
 });
-renderBacklog();
+loadProjectMembers();
 
 const storyDialog = document.querySelector('#story-dialog');
 const storyForm = document.querySelector('#story-form');
@@ -1161,9 +1429,18 @@ async function renderSprintBoard() {
                     removeButton.disabled = true;
                     await changeBoardStory(story, sprint, context, 'remove');
                 });
-                card.append(top, makeElement('h4', story.title),
-                    makeElement('span', story.storyPoints == null ? 'Not estimated' : `${story.storyPoints} pts`, 'field-help'),
-                    statusSelect, removeButton);
+                card.append(
+    top,
+    makeElement('h4', story.title),
+    makeElement('span',
+        story.storyPoints == null ? 'Not estimated' : `${story.storyPoints} pts`,
+        'field-help'),
+    makeElement('span',
+        `Assignee: ${story.assigneeName || 'Unassigned'}`,
+        'field-help'),
+    statusSelect,
+    removeButton
+);
                 column.append(card);
             });
             if (!matching.length) column.append(makeElement('p', 'No matching stories.', 'field-help'));

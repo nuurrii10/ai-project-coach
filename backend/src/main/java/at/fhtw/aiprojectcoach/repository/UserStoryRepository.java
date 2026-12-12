@@ -11,5 +11,7 @@ public interface UserStoryRepository
 
     List<UserStory> findAllByProject_IdOrderByCreatedAtDesc(Long projectId);
 
+    List<UserStory> findAllByAssignee_Id(Long assigneeId);
+
     List<UserStory> findAllBySprint_IdOrderByCreatedAtDesc(Long sprintId);
 }

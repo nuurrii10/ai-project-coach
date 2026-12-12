@@ -12,6 +12,18 @@ public class UserStory {
     @JoinColumn(name = "sprint_id")
     private Sprint sprint;
 
+  @ManyToOne(fetch = FetchType.EAGER)
+@JoinColumn(name = "assignee_id")
+private ProjectMember assignee;
+
+public ProjectMember getAssignee() {
+    return assignee;
+}
+
+public void setAssignee(ProjectMember assignee) {
+    this.assignee = assignee;
+}
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;

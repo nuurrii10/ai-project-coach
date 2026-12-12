@@ -1,3 +1,4 @@
+
 // Local Spring Boot API. No mock fallback: failed requests reject their Promise.
 const BACKEND_BASE_URL =
     typeof window !== 'undefined' && window.location.port === '8765'
@@ -57,6 +58,12 @@ async function requestBackend(path, options = {}) {
             }
             throw await backendError(response);
         }
+
+        // Successful requests without a response body.
+        if (response.status === 204) {
+            return null;
+        }
+
         try {
             return await response.json();
         } catch {
@@ -175,5 +182,46 @@ const sprintService = {
     },
     statistics(sprintId) {
         return requestBackend(`/api/sprints/${encodeURIComponent(sprintId)}/statistics`);
+    }
+};
+
+// Project Team Management
+const projectMemberService = {
+    list(projectId) {
+        return requestBackend(
+            `/api/projects/${encodeURIComponent(projectId)}/members`
+        );
+    },
+    add(projectId, name) {
+        return requestBackend(
+            `/api/projects/${encodeURIComponent(projectId)}/members`,
+            {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name: name.trim() })
+            }
+        );
+    },
+    remove(projectId, memberId) {
+        return requestBackend(
+            `/api/projects/${encodeURIComponent(projectId)}/members/${encodeURIComponent(memberId)}`,
+            { method: 'DELETE' }
+        );
+    }
+};
+
+// User Story Assignment
+const storyAssignmentService = {
+    assign(storyId, memberId) {
+        return requestBackend(
+            `/api/user-stories/${encodeURIComponent(storyId)}/assignee/${encodeURIComponent(memberId)}`,
+            { method: 'PUT' }
+        );
+    },
+    unassign(storyId) {
+        return requestBackend(
+            `/api/user-stories/${encodeURIComponent(storyId)}/assignee`,
+            { method: 'DELETE' }
+        );
     }
 };
