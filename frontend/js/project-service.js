@@ -1,5 +1,8 @@
 // Local Spring Boot API. No mock fallback: failed requests reject their Promise.
-const BACKEND_BASE_URL = 'http://localhost:8080';
+const BACKEND_BASE_URL =
+    typeof window !== 'undefined' && window.location.port === '8765'
+        ? 'http://localhost:8080'
+        : '';
 
 const FALLBACK_ERROR_MESSAGES = {
     400: 'The backend rejected the entered data. Check the fields and try again.',

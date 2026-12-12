@@ -1,0 +1,42 @@
+
+name: ai-project-coach-test
+
+services:
+  database:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: projectcoach
+      POSTGRES_USER: projectcoach
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Password required}
+    volumes:
+      - postgres_test_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U projectcoach -d projectcoach"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+
+  backend:
+    build:
+      context: ./backend
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://database:5432/projectcoach
+      SPRING_DATASOURCE_USERNAME: projectcoach
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Password required}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:?API key required}
+    depends_on:
+      database:
+        condition: service_healthy
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+    ports:
+      - "8081:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  postgres_test_data:
