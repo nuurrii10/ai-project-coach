@@ -94,3 +94,37 @@ Automated AI tests use controlled provider responses. They do not verify a live 
 With a configured backend, enter a new requirement and verify the generated content relates to it. Edit a criterion, accept it, and reload the backlog. Create/select a sprint, request an AI estimate, explicitly save points, assign the story and change its status. Restart Spring Boot and confirm the story, criteria, points, sprint assignment and status persist. Reject another draft and confirm no extra record is created.
 
 Jira ticket/email mockups remain available at `/jira-mockups/`.
+
+## Docker Deployment
+
+### Requirements
+
+- Docker Desktop
+- Docker Compose
+- Gemini API key
+
+### Configuration
+
+Create a `.env.test` file in the project root and configure
+the environment variables required by `compose.test.yaml`.
+
+Do not commit this file to Git.
+
+### Start the application
+
+```bash
+docker compose --env-file .env.test -f compose.test.yaml up -d --build
+```
+
+The application is available at http://localhost:8081.
+
+The frontend, backend and PostgreSQL database run in
+separate Docker containers.
+
+Database data is stored in a persistent Docker volume.
+
+### Stop the application
+
+```bash
+docker compose --env-file .env.test -f compose.test.yaml down
+```
