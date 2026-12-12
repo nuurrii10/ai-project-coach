@@ -6,7 +6,7 @@ services:
     environment:
       POSTGRES_DB: projectcoach
       POSTGRES_USER: projectcoach
-      POSTGRES_PASSWORD: projectcoach
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Password required}
 
     ports:
       - "5433:5432"

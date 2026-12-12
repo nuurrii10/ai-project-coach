@@ -1,130 +1,440 @@
+
 # AI Project Coach
 
-Team 11 – Software Engineering project at FH Technikum Wien.
+Software Engineering project by Team 11 at FH Technikum Wien.
 
-Create projects, generate and review user stories with Gemini, plan sprints, and track progress using persisted application data.
+AI Project Coach supports software development teams throughout the agile project management process. The application combines AI-assisted user story generation, backlog management, sprint planning, story point estimation, project team management and sprint progress tracking.
 
-## Stack
+## Features
 
-Java 21 / Spring Boot 4 / JPA / Bean Validation; PostgreSQL 17; Google Gemini; plain HTML/CSS/JavaScript. Tests use JUnit, Mockito, MockMvc, H2, Node's test runner and Playwright.
+- Project creation and management
+- AI-assisted user story generation with Google Gemini
+- User story review, editing and persistence
+- Manual and AI-assisted story point estimation
+- Backlog management
+- Sprint creation and sprint goal management
+- Sprint assignments and status transitions
+- Live sprint statistics and dashboard
+- Project-specific team member management
+- User story assignment to team members
+- Assignee display in the Backlog and Sprint Board
+- Persistent PostgreSQL storage
+- Docker-based application deployment
 
-## Run locally
+## Technical Stack
 
-From the repository root, start PostgreSQL:
+| Component | Technology |
+| --- | --- |
+| Frontend | HTML, CSS, JavaScript |
+| Backend | Java 21, Spring Boot 4.1.1 |
+| Persistence | Spring Data JPA, Hibernate |
+| Database | PostgreSQL 17 |
+| AI Integration | Google Gemini API |
+| Web Server | Nginx |
+| Deployment | Docker and Docker Compose |
+| Backend Testing | JUnit, Mockito, MockMvc, H2 |
+| Frontend Testing | Node.js test runner, Playwright |
+| Continuous Integration | GitHub Actions |
+
+## Technical Architecture
+
+The application follows a three-tier architecture consisting of the presentation layer, the application layer and the persistence layer. The backend additionally communicates with Google Gemini to support AI-assisted functionality.
+
+```mermaid
+flowchart TD
+    A[User Browser] -->|HTTP - Port 8081| B[Nginx Frontend]
+    B -->|REST API - Port 8080| C[Spring Boot Backend]
+    C -->|JPA / JDBC - Port 5432| D[(PostgreSQL)]
+    C -->|HTTPS REST API| E[Google Gemini API]
+    D --> F[Persistent Docker Volume]
+```
+
+### Frontend
+
+The frontend provides the user interface for project management, the backlog, sprint planning, the sprint board and AI-assisted workflows.
+
+In the Docker deployment, Nginx serves the static frontend and forwards requests starting with `/api/` to the Spring Boot backend.
+
+### Backend
+
+The Spring Boot backend provides REST endpoints, business logic, input validation, error handling and database access.
+
+The backend is organized into the following layers:
+
+- Controllers: REST API endpoints
+- Services: application and business logic
+- Repositories: database access
+- Entities: persistent domain models
+- DTOs: request and response data
+
+### Database
+
+PostgreSQL stores application data, including projects, user stories, sprints, story point estimates, project members and story assignments.
+
+### Gemini Integration
+
+The backend communicates directly with the Google Gemini API. AI-generated user stories and estimates are suggestions that must be reviewed or accepted by the user.
+
+The Gemini API key is managed exclusively on the backend and must never be included in frontend source code.
+
+## Repository Structure
+
+```text
+ai-project-coach/
+├── backend/
+│   ├── src/
+│   ├── Dockerfile
+│   ├── pom.xml
+│   └── mvnw
+├── frontend/
+│   ├── css/
+│   ├── js/
+│   ├── tests/
+│   ├── e2e/
+│   ├── Dockerfile
+│   ├── nginx.conf
+│   ├── package.json
+│   └── index.html
+├── .github/workflows/
+├── .env.test.example
+├── .gitignore
+├── compose.yaml
+├── compose.test.yaml
+└── README.md
+```
+
+## Installation and Docker Deployment
+
+### Requirements
+
+- Git
+- Docker Desktop or Docker Engine
+- Docker Compose
+- A valid Google Gemini API key
+
+Java, Maven and PostgreSQL do not need to be installed separately when using the complete Docker deployment.
+
+### 1. Clone the Repository
 
 ```bash
+git clone https://github.com/nuurrii10/ai-project-coach.git
+cd ai-project-coach
+```
+
+### 2. Configure Environment Variables
+
+Create a local `.env.test` file from the provided example.
+
+Windows PowerShell:
+
+```powershell
+Copy-Item .env.test.example .env.test
+```
+
+Linux/macOS:
+
+```bash
+cp .env.test.example .env.test
+```
+
+Replace the placeholder values in `.env.test` with your own PostgreSQL password and Gemini API key.
+
+```dotenv
+POSTGRES_PASSWORD=your-local-database-password
+GEMINI_API_KEY=your-own-gemini-api-key
+```
+
+Never commit the actual `.env.test` file.
+
+### 3. Validate the Configuration
+
+```bash
+docker compose --env-file .env.test -f compose.test.yaml config --quiet
+```
+
+### 4. Build and Start the Application
+
+```bash
+docker compose --env-file .env.test -f compose.test.yaml up -d --build
+```
+
+### 5. Verify Running Containers
+
+```bash
+docker compose --env-file .env.test -f compose.test.yaml ps
+```
+
+The frontend, backend and PostgreSQL containers should be running.
+
+The application is accessible at:
+
+http://localhost:8081
+
+### Docker Network Configuration
+
+| Service | Port | Accessibility |
+| --- | --- | --- |
+| Nginx frontend | 8081 (host) / 80 (container) | Browser |
+| Spring Boot backend | 8080 | Internal Docker network |
+| PostgreSQL | 5432 | Internal Docker network |
+
+The frontend communicates with the backend through the Nginx reverse proxy. The backend connects to PostgreSQL using the Docker service name `database`.
+
+### Stop the Application
+
+```bash
+docker compose --env-file .env.test -f compose.test.yaml down
+```
+
+Database records remain available because PostgreSQL uses a persistent named volume.
+
+## Alternative: Local Development
+
+### Requirements
+
+- Java 21
+- Docker and Docker Compose
+- Python 3
+- Git
+
+### Start PostgreSQL
+
+Set the database password in the terminal environment.
+
+Windows PowerShell:
+
+```powershell
+$env:POSTGRES_PASSWORD = Read-Host "PostgreSQL password"
 docker compose up -d
 ```
 
-The database is exposed on port **5433**. Its named volume preserves data across application/container restarts. `docker compose down -v` intentionally deletes that data.
+Use the existing database password if the PostgreSQL volume has already been initialized.
 
-Set the Gemini key in the backend process environment, then start Spring Boot:
+The development database is exposed on port 5433.
 
-```bash
-export GEMINI_API_KEY='your-key'
+### Start the Backend
+
+```powershell
+$env:GEMINI_API_KEY = Read-Host "Gemini API key"
 cd backend
-./mvnw spring-boot:run
+.\mvnw.cmd spring-boot:run
 ```
 
-In PowerShell, use `$env:GEMINI_API_KEY='your-key'` and `./mvnw.cmd spring-boot:run`. The backend listens on **http://localhost:8080**. Without a key, project/backlog/sprint features still work; AI endpoints return HTTP 503. Keep the key on the backend, outside frontend files and Git history.
+Run this in the same PowerShell session where POSTGRES_PASSWORD was configured.
 
-In another terminal:
+For Linux/macOS, use the corresponding exported environment variables and `./mvnw spring-boot:run`.
+
+Backend URL: http://localhost:8080
+
+### Start the Frontend
+
+In a separate terminal:
 
 ```bash
 cd frontend
 python -m http.server 8765
 ```
 
-Open **http://localhost:8765**. CORS allows that exact origin, including POST, PUT, PATCH and DELETE. Another host or port requires an intentional `CorsConfig` change. Opening the HTML as a local file does not use this origin.
+Frontend URL: http://localhost:8765
 
-## Real AI and sprint workflow
+The local frontend communicates directly with the backend. CORS allows the configured development origin. The Docker deployment uses the reverse proxy instead.
 
-1. Create/select a project, then open **Backlog → Generate with AI**.
-2. Enter a requirement of up to 2,000 characters. The frontend calls `POST /api/ai/user-stories`; errors never substitute sample results.
-3. Review/edit the title, story, acceptance criteria and priority. AI points and rationale are suggestions: apply them explicitly, choose another Fibonacci value, or leave the story unestimated.
-4. **Accept and save to backlog** persists the reviewed story in the selected project. **Reject suggestion** saves nothing. Unsaved drafts clear when changing projects or reloading.
-5. In **Sprint Planning**, create a sprint with a name, goal and dates or select an existing sprint. Choose a backlog story, save the team's estimate, and assign it to the selected sprint.
-6. **Sprint Board** and **Dashboard** share the selected sprint. Status updates and estimates use real backend records and survive reload.
+Without a Gemini API key, the locally started backend supports non-AI functionality, while AI requests return an unavailable-service error.
 
-Existing-story AI estimation uses `POST /api/ai/user-stories/estimate`. It neither rewrites the story nor persists points until the user explicitly saves the final estimate. AI Coach retrospective and study-group join-request examples remain prototype features, separate from this workflow.
+## Environment Variables
 
-## Gemini configuration
+| Variable | Purpose | Default / Requirement |
+| --- | --- | --- |
+| POSTGRES_PASSWORD | PostgreSQL password | Required for Docker Compose |
+| GEMINI_API_KEY | Google Gemini credentials | Required for the complete Docker deployment |
+| SPRING_DATASOURCE_URL | JDBC database connection | Local default: jdbc:postgresql://localhost:5433/projectcoach |
+| SPRING_DATASOURCE_USERNAME | Database user | projectcoach |
+| SPRING_DATASOURCE_PASSWORD | Database password override | Injected by the Docker deployment |
+| GEMINI_API_MODEL | Configured Gemini model | gemini-3.5-flash-lite |
+| GEMINI_API_BASE_URL | Gemini API endpoint | https://generativelanguage.googleapis.com/v1beta |
+| GEMINI_CONNECT_TIMEOUT | Connection timeout | 5s |
+| GEMINI_READ_TIMEOUT | Response timeout | 45s |
 
-| Variable | Default / purpose |
+The optional Gemini settings are supported by the backend. The current Docker Compose configuration explicitly forwards the API key and uses the backend defaults for the remaining Gemini settings. Additional overrides require forwarding the corresponding variables to the backend container.
+
+The configured model must be available to the selected Gemini account.
+
+## Database Persistence
+
+The main persistent entities are:
+
+| Entity | Purpose |
 | --- | --- |
-| `GEMINI_API_KEY` | Required for AI calls; no default secret |
-| `GEMINI_API_MODEL` | `gemini-3.8-flash` |
-| `GEMINI_API_BASE_URL` | `https://generativelanguage.googleapis.com/v1beta` |
-| `GEMINI_CONNECT_TIMEOUT` | `5s` |
-| `GEMINI_READ_TIMEOUT` | `45s` |
+| Project | Project information |
+| UserStory | Requirements, priorities, estimates and statuses |
+| Sprint | Sprint name, goal and dates |
+| ProjectMember | Project-specific team members |
 
-Generation preserves `title`, `userStory`, `acceptanceCriteria` and `priority`, adding `suggestedStoryPoints` and `estimationReason`. JSON-schema output is validated again by the application. Invalid/incomplete output returns 502; provider rejection 422; quota/rate limiting 429; unavailable configuration/credentials/model 503; timeout 504. Responses never expose provider bodies or keys.
+### Database Relationships
 
-## Tests
+```mermaid
+erDiagram
+    PROJECTS ||--o{ USER_STORIES : contains
+    PROJECTS ||--o{ SPRINTS : contains
+    PROJECTS ||--o{ PROJECT_MEMBERS : contains
+    SPRINTS o|--o{ USER_STORIES : includes
+    PROJECT_MEMBERS o|--o{ USER_STORIES : assigned_to
+```
+
+User stories can be assigned to members of the same project.
+
+Removing a project member clears the corresponding story assignments without deleting the user stories themselves.
+
+The Docker deployment uses the named volume `postgres_test_data`. The local development database uses `postgres_data`.
+
+Data persists across application and container restarts. Rebuilding the application does not remove the database volume.
+
+**Warning:** Running `docker compose down -v` removes the associated database volumes and their stored data. Do not use this command on a database that must be retained.
+
+## Team Management REST API
+
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| GET | /api/projects/{projectId}/members | List project members |
+| POST | /api/projects/{projectId}/members | Add a project member |
+| DELETE | /api/projects/{projectId}/members/{memberId} | Remove a project member safely |
+| PUT | /api/user-stories/{storyId}/assignee/{memberId} | Assign a story |
+| DELETE | /api/user-stories/{storyId}/assignee | Remove a story assignment |
+
+User story responses include the fields `assigneeId` and `assigneeName`.
+
+## AI-Assisted Workflow
+
+1. Create or select a project.
+2. Open the Backlog and select Generate with AI.
+3. Enter a requirement and review the generated user story.
+4. Edit the title, description, acceptance criteria and priority if necessary.
+5. Accept the reviewed story to persist it in the backlog.
+6. Create or select a sprint.
+7. Estimate and save story points explicitly.
+8. Assign the story to a sprint and a project member.
+9. Monitor status changes and sprint progress.
+
+AI suggestions do not automatically persist user stories or estimates. The user must explicitly accept and save the result.
+
+The existing-story estimation endpoint is:
+
+`POST /api/ai/user-stories/estimate`
+
+Provider errors are handled without substituting mock AI results or exposing credentials.
+
+## Automated Tests
+
+### Backend Tests
+
+From the backend directory on Windows:
+
+```powershell
+.\mvnw.cmd clean test
+```
+
+Linux/macOS:
 
 ```bash
-# From repository root: service, state and race tests
-node --test frontend/tests/*.test.js
+./mvnw clean test
+```
 
-# From backend/: Java, HTTP integration and application-restart tests
-./mvnw test
+The backend tests use JUnit, Mockito, MockMvc and H2, including HTTP integration and application-restart tests.
 
-# From frontend/: Chromium UI tests
+### Frontend Unit Tests
+
+Node.js 22 is used in the CI environment.
+
+```bash
+cd frontend
 npm ci
+npm test
+```
+
+### End-to-End Browser Tests
+
+From the frontend directory:
+
+```bash
 npx playwright install chromium
 npm run test:e2e
 ```
 
-Browser tests run the real HTML/JavaScript with deterministic HTTP fixtures. Backend integration tests use a local Gemini HTTP stub and real controllers, services and database writes. They cover generation, reviewed persistence, project isolation, explicit estimate acceptance, sprint assignments, status changes and statistics. A separate test closes/reopens Spring/JPA contexts to verify persistence after restart.
+Browser tests use deterministic HTTP fixtures. Automated AI tests do not require a live Gemini account.
 
-GitHub Actions runs frontend unit tests, Chromium tests, backend tests with H2, and backend tests with **PostgreSQL 17**. To use PostgreSQL locally, point the following settings at a **disposable test database** (tests create/drop data):
+### PostgreSQL Integration Tests
 
-```bash
-export TEST_DATABASE_URL=jdbc:postgresql://localhost:5432/projectcoach_test
-export TEST_DATABASE_USERNAME=projectcoach
-export TEST_DATABASE_PASSWORD=projectcoach
-cd backend
-./mvnw test -Dspring.profiles.active=postgres-test
+The PostgreSQL test profile requires a separate disposable database.
+
+Configure the following environment variables for that database:
+
+- TEST_DATABASE_URL
+- TEST_DATABASE_USERNAME
+- TEST_DATABASE_PASSWORD
+
+For example, the test database URL can be:
+
+`jdbc:postgresql://localhost:5432/projectcoach_test`
+
+Run the tests from the backend directory:
+
+```powershell
+.\mvnw.cmd test "-Dspring.profiles.active=postgres-test"
 ```
 
-Automated AI tests use controlled provider responses. They do not verify a live account's credentials, model access or quota.
+Never run this test profile against a shared application database because the tests may create and delete test data.
 
-## Live acceptance check
+### Continuous Integration
 
-With a configured backend, enter a new requirement and verify the generated content relates to it. Edit a criterion, accept it, and reload the backlog. Create/select a sprint, request an AI estimate, explicitly save points, assign the story and change its status. Restart Spring Boot and confirm the story, criteria, points, sprint assignment and status persist. Reject another draft and confirm no extra record is created.
+GitHub Actions automatically executes:
 
-Jira ticket/email mockups remain available at `/jira-mockups/`.
+- Frontend unit tests
+- Chromium browser tests
+- Backend tests with H2
+- Backend integration tests with PostgreSQL 17
 
-## Docker Deployment
+## Release Acceptance Checklist
 
-### Requirements
+A clean installation should be verified by a team member using a fresh repository clone.
 
-- Docker Desktop
-- Docker Compose
-- Gemini API key
+- [ ] Clone the repository successfully.
+- [ ] Create a local environment file from the example.
+- [ ] Build and start all Docker containers.
+- [ ] Open the application at localhost:8081.
+- [ ] Create a project and a user story.
+- [ ] Add a project member.
+- [ ] Assign the user story to that member.
+- [ ] Create a sprint and assign the story.
+- [ ] Verify the assignee in the Backlog and Sprint Board.
+- [ ] Verify that sprint statistics reflect persisted data.
+- [ ] Restart the application and confirm data persistence.
+- [ ] Verify AI functionality using valid Gemini credentials.
+- [ ] Run backend and frontend tests.
 
-### Configuration
+## Security
 
-Create a `.env.test` file in the project root and configure
-the environment variables required by `compose.test.yaml`.
+- Real API keys and database passwords must not be committed to Git.
+- Environment files containing secrets are excluded through `.gitignore`.
+- The example environment file contains placeholders only.
+- The Gemini key is not exposed to the frontend.
+- PostgreSQL and Spring Boot are not directly published to the host in the complete Docker deployment.
+- Fixed credentials in CI are disposable test fixtures, not deployment credentials.
 
-Do not commit this file to Git.
+## Known Limitations
 
-### Start the application
+- Project members are lightweight project records, not authenticated user accounts.
+- Full authentication and role-based authorization are outside the implemented MVP.
+- Gemini functionality depends on provider availability, model access and quota.
+- AI-generated content and story point suggestions require human review.
+- Hibernate schema updates are used for database initialization and evolution; a dedicated migration framework is not implemented.
+- AI Coach retrospective and study-group mockups remain prototype functionality.
+- The Docker deployment has been implemented for development and testing. Public production hosting, HTTPS and access protection are not configured.
+- Access from a shared remote environment requires additional network and deployment verification.
 
-```bash
-docker compose --env-file .env.test -f compose.test.yaml up -d --build
-```
+## Deployment Coordination
 
-The application is available at http://localhost:8081.
+The documented Docker deployment corresponds to the configuration implemented under SCRUM-52.
 
-The frontend, backend and PostgreSQL database run in
-separate Docker containers.
+The supported deployment uses `compose.test.yaml`, three application containers, environment-based credentials and a persistent PostgreSQL volume.
 
-Database data is stored in a persistent Docker volume.
-
-### Stop the application
-
-```bash
-docker compose --env-file .env.test -f compose.test.yaml down
-```
+Any changes to deployment ports, reverse proxy configuration or infrastructure must be reflected in this documentation.
