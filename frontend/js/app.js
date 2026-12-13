@@ -90,6 +90,12 @@ function selectedSprint() {
     return projectSprints.find((sprint) => String(sprint.id) === String(selectedSprintId));
 }
 
+function validSprintStatistics(stats, sprintId) {
+    const fields = ['completedStories', 'totalStories', 'remainingStories', 'plannedStoryPoints', 'completedStoryPoints'];
+    return fields.every(key => Number.isInteger(stats?.[key]) && stats[key] >= 0)
+        && (stats.sprintId == null || String(stats.sprintId) === String(sprintId));
+}
+
 function renderSnapshot(sprint, stats, stories) {
     const outcome = document.querySelector('#coach-outcome');
     const status = document.querySelector('#dashboard-status');
@@ -173,9 +179,7 @@ async function refreshDashboard() {
             sprintService.listStories(sprint.id)
         ]);
         if (!isCurrent()) return;
-        const fields = ['completedStories', 'totalStories', 'remainingStories', 'plannedStoryPoints', 'completedStoryPoints'];
-        if (!Array.isArray(stories) || fields.some(key => !Number.isInteger(statistics?.[key]) || statistics[key] < 0)
-            || (statistics.sprintId != null && String(statistics.sprintId) !== String(sprint.id))) {
+        if (!Array.isArray(stories) || !validSprintStatistics(statistics, sprint.id)) {
             throw new Error('Invalid sprint data. Refresh to retry.');
         }
         renderSnapshot(sprint, statistics, stories);
@@ -240,7 +244,8 @@ async function refreshDashboard() {
 
         const velocityCard = document.querySelector('#velocity-label').nextElementSibling;
         const velocityDescription = velocityCard.nextElementSibling;
-        if (completedSprintStats.some(result => result.status === 'rejected')) {
+        if (completedSprintStats.some((result, index) =>
+            result.status !== 'fulfilled' || !validSprintStatistics(result.value, sprintSnapshot[index].id))) {
             velocityCard.textContent = 'Unavailable';
             return;
         }

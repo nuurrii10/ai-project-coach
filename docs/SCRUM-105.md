@@ -1,9 +1,28 @@
 # SCRUM-105 integration and regression report
 
-13 December 2026 · macOS arm64 · Node 20.9.0 · Java 23.0.2 · Playwright 1.62.1.
-Depends on SCRUM-103 at 98e1643b3bc5046ad3c5aa173f949468a71fb43b. Review that branch first. The test branch adds browser tests and this report only. No release sign-off.
+## Dashboard patch verification
 
-## Passed
+13 December 2026 · Linux x64 · Node 22.23.5 · OpenJDK 21.0.13.1 · Playwright 1.62.1 · Chromium 152
+
+This run combines SCRUM-105 at `3b4c3e2` with the [SCRUM-103 correction](SCRUM-103.md) at `a2aec61c6eb973d220ddfcd01e0b276995630b8a`. Review SCRUM-103 first. The test branch retains both browser checks and the test report. Full release acceptance is pending.
+
+| Check | Result | Coverage |
+| --- | --- | --- |
+| Frontend unit tests | 51/51 passed | Includes the regression for incomplete or invalid statistics from another sprint. |
+| Playwright with the HTTP fixture | 10/10 passed | Includes delayed responses during a project switch. Two workers, no retries. |
+| Spring Boot with H2 | 140/140 passed | No failures, errors or skips. |
+| Spring Boot with PostgreSQL 17.12 | 140/140 passed | Disposable local cluster, no failures, errors or skips. |
+| Browser with a real Spring Boot server | Both phases passed on both databases | Created a story, edited it and moved it through the board. A fresh browser verified the story and 5/5 points after restarting Spring with file-backed H2 and after restarting both Spring and PostgreSQL. |
+
+A separate browser check used two sprints with 8 and 3 completed points. Missing fields, null, the wrong ID, negative points and a string in the second response each produced `Unavailable` for the total. The selected sprint retained 8/8. A valid response with 5 points restored the total to 13.
+
+Run `npm test` and `npm run test:e2e` in `frontend`. This run used `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` for headless Chromium 152. In `backend`, run `./mvnw clean test` and `./mvnw test -Dspring.profiles.active=postgres-test` with the dedicated test database variables in the README. Mockito could not attach automatically in this environment. Both passing runs loaded the project's Mockito Core 5.23.0 JAR at JVM startup via `-DargLine=-javaagent:<absolute-path-to-mockito-core.jar>`.
+
+The previous [SCRUM-103 CI run](https://github.com/nuurrii10/ai-project-coach/actions/runs/49165522516) and [SCRUM-105 CI run](https://github.com/nuurrii10/ai-project-coach/actions/runs/49165629399) passed all four jobs before this patch. The results above are local. The deployed Docker stack and live Gemini remain unverified.
+
+## Earlier verification on macOS
+
+13 December 2026 · macOS arm64 · Node 20.9.0 · Java 23.0.2 · Playwright 1.62.1.
 
 | Group and tested version | Command and expected result | Observed |
 | --- | --- | --- |
@@ -41,4 +60,4 @@ The browser creates and selects a project, adds a backlog story with criteria an
 
 ## Pending
 
-Repeat on CI versions Node 22, Java 21, bundled Chromium and PostgreSQL 17. Repeat responsive layout, keyboard access and core interactions after SCRUM-102. No final acceptance until the blocked workflows and deployed persistence are verified.
+Check the GitHub Actions runs for both updated branches, including the bundled Chromium version. Repeat responsive layout, keyboard access and core interactions after SCRUM-102. No final acceptance until the blocked workflows and deployed persistence are verified.
