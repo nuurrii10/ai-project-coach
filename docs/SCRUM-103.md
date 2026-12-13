@@ -14,3 +14,7 @@ In frontend, run npm test. Expected project and sprint isolation, safe empty/err
 - SCRUM-102 (pending). Existing panels, toolbar and navigation retained. Repeat keyboard, narrow viewport and workflow checks once the redesign lands.
 
 No release acceptance while these required workflows remain unverified.
+
+## Follow-up from SCRUM-105
+
+High severity, reproduced on 77dea2b in Chrome with Spring and PostgreSQL. Create a medium-priority story, edit only the title and save. Expected the new title with unchanged priority. The dropdown lost its selection and sent an empty enum. Spring rejected the update. Explicit LOW, MEDIUM and HIGH values now match the DTO. The new Playwright regression passes with HIGH. A real Spring/H2 browser retest saved the medium-priority edit, completed the story and retained results after restart. Unit retest 50/50.

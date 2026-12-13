@@ -213,3 +213,18 @@ test('sprint creation, explicit destination, AI estimation and board status surv
     await expect(page.locator('#backlog-rows')).toContainText(story.title);
     expectNoApplicationErrors(api);
 });
+
+test('editing a title preserves the backend priority enum', async ({ page }) => {
+    const api = await installApi(page, { stories: [{
+        id: 21, projectId: 41, title: 'Book a room', description: 'Schedule a review',
+        acceptanceCriteria: 'Room is available', priority: 'HIGH', status: 'BACKLOG', storyPoints: 5
+    }] });
+    await page.goto('/#backlog');
+    await page.getByRole('button', { name: 'Edit Book a room' }).click();
+    await expect(page.locator('#new-story-priority')).toHaveValue('HIGH');
+    await page.locator('#new-story-title').fill('Book a review room');
+    await page.locator('#save-story').click();
+    await expect(page.locator('#backlog-rows')).toContainText('Book a review room');
+    expect(api.stories[0].priority).toBe('HIGH');
+    expectNoApplicationErrors(api);
+});
