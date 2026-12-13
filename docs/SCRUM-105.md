@@ -1,6 +1,20 @@
 # SCRUM-105 integration and regression report
 
-## Browser and reverse proxy checks on 13 December 2026
+## Follow-up for pull request 6, 13 December 2026
+
+This run includes the [SCRUM-103 fixes](SCRUM-103.md) at `d6f2d4a`. Results below are local. Earlier CI links refer to their respective commits.
+
+| Check | Result |
+| --- | --- |
+| Frontend | 56/56 unit tests and 14/14 Chromium workflows passed with the HTTP fixture and no retries. |
+| Backend | 140/140 with H2 and 140/140 with PostgreSQL 17, no skips. |
+| Real browser | Creation and verification passed on both databases with a Spring restart. The PostgreSQL run also restarted the database. A test member, assignment, edited title, 5/5 points and sprint goal persisted. |
+| Nginx | Restarted Nginx, Spring and PostgreSQL. All 71 ordinary API requests succeeded. Two separate AI calls returned the expected HTTP 503 with Gemini disabled. The UI kept the requirement, saved no generated story and allowed manual estimation. |
+| Keyboard and layout | Navigation through all five views passed at 390 and 1440 px. Chromium confirmed no page overflow in Backlog at 320, 390, 768 and 1440 px. Keyboard scrolling and editing inside the table passed. |
+
+The browser suite now covers narrow screens, sprint reload failure and recovery, incomplete secondary statistics and project filter isolation. The browser test clears the default three points when creating a story so it can check estimation from an empty value. Use the reproduction steps below. The SCRUM-102 redesign, full Docker deployment, live provider and outstanding workflows remain separate acceptance checks.
+
+## Earlier browser and reverse proxy checks on 13 December 2026
 
 All four GitHub Actions jobs passed for [SCRUM-103 at a2aec61](https://github.com/nuurrii10/ai-project-coach/actions/runs/49167722243) and [SCRUM-105 at 0e60b1e](https://github.com/nuurrii10/ai-project-coach/actions/runs/49167722173). The following additional checks ran locally.
 
@@ -10,7 +24,7 @@ With Nginx 1.26.3 serving the frontend, run the two phases below using `SMOKE_PO
 
 The corrected test also passed both phases directly against Spring on port 58391 with H2 and with PostgreSQL. Frontend retest passed 51/51 unit tests and 10/10 Playwright fixture tests.
 
-**Open layout defect, medium priority.** Use a 390 px wide Chromium viewport, select the test project with the saved story and open Backlog. The document spans 546 px. Only the table should scroll horizontally. Dashboard, planning, board and Coach fit the viewport. At 1440 px all five pages fit. Project and sprint selection and keyboard navigation through all five pages worked at both widths. Repeat after SCRUM-102.
+**Layout defect, medium priority, fixed in d6f2d4a.** Reproduction before the fix. Use a 390 px wide Chromium viewport, select the test project with the saved story and open Backlog. The document spanned 546 px. It now fits 390 px. Only the table should scroll horizontally. Dashboard, planning, board and Coach fit the viewport. At 1440 px all five pages fit. Project and sprint selection and keyboard navigation through all five pages worked at both widths. Repeat after SCRUM-102.
 
 ## Dashboard patch verification
 
@@ -56,7 +70,11 @@ node e2e/local-smoke.cjs create Smoke105-unique
 node e2e/local-smoke.cjs verify Smoke105-unique
 ```
 
-The browser creates and selects a project, adds a backlog story with criteria and five manual points, edits its title, creates a sprint, assigns the story, moves it through In Progress, Review and Done, and checks Coach, dashboard and board. Verify opens a fresh browser session. This tests story completion only.
+The browser creates and selects a project, adds a synthetic team member and a story, edits the title, assigns the member, manually saves five points in planning, creates a sprint, assigns the story and moves it through In Progress, Review and Done. It checks Coach, dashboard and board. Verify opens a fresh browser session. This tests story completion only.
+
+### Optional provider checks during the create phase
+
+Leave `SMOKE_GEMINI` unset to avoid provider calls. With an unconfigured backend use `SMOKE_GEMINI=disabled` to check the error flow. For an approved live test, configure the key on the server only and use `SMOKE_GEMINI=live` with the create command. This requests a synthetic draft and an estimate, rejects the draft and checks that no estimate is saved without approval. Live calls may consume quota. Neither mode substitutes a simulated result for the unavailable refinement or retrospective endpoints.
 
 ## Failures and retests
 
