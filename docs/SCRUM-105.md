@@ -1,5 +1,17 @@
 # SCRUM-105 integration and regression report
 
+## Browser and reverse proxy checks on 13 December 2026
+
+All four GitHub Actions jobs passed for [SCRUM-103 at a2aec61](https://github.com/nuurrii10/ai-project-coach/actions/runs/49167722243) and [SCRUM-105 at 0e60b1e](https://github.com/nuurrii10/ai-project-coach/actions/runs/49167722173). The following additional checks ran locally.
+
+The smoke test at 0e60b1e opened the proxy at `127.0.0.1:8081`. The health check passed, but creating a project returned HTTP 403. The test now uses the documented `http://localhost:8081` origin allowed by Spring. Project creation returned HTTP 201. No application or CORS settings changed.
+
+With Nginx 1.26.3 serving the frontend, run the two phases below using `SMOKE_PORT=8081`. This check used the repository's Nginx configuration with local paths, a loopback listener and a loopback Spring upstream. Chromium created a project, edited a story, planned a sprint and completed the story. After restarting Nginx, Spring and PostgreSQL 17, a fresh browser verified the story and 5/5 points. All 88 API requests succeeded across this run and the keyboard checks. Docker images and named volumes remain unverified.
+
+The corrected test also passed both phases directly against Spring on port 58391 with H2 and with PostgreSQL. Frontend retest passed 51/51 unit tests and 10/10 Playwright fixture tests.
+
+**Open layout defect, medium priority.** Use a 390 px wide Chromium viewport, select the test project with the saved story and open Backlog. The document spans 546 px. Only the table should scroll horizontally. Dashboard, planning, board and Coach fit the viewport. At 1440 px all five pages fit. Project and sprint selection and keyboard navigation through all five pages worked at both widths. Repeat after SCRUM-102.
+
 ## Dashboard patch verification
 
 13 December 2026 · Linux x64 · Node 22.23.5 · OpenJDK 21.0.13.1 · Playwright 1.62.1 · Chromium 152
@@ -60,4 +72,4 @@ The browser creates and selects a project, adds a backlog story with criteria an
 
 ## Pending
 
-Check the GitHub Actions runs for both updated branches, including the bundled Chromium version. Repeat responsive layout, keyboard access and core interactions after SCRUM-102. No final acceptance until the blocked workflows and deployed persistence are verified.
+Repeat responsive layout, keyboard access and core interactions after SCRUM-102. No final acceptance until the blocked workflows and deployed persistence are verified.

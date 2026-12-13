@@ -2,7 +2,8 @@
 const { chromium, expect } = require('@playwright/test');
 
 async function run(page, phase, name) {
-    await page.goto(`http://127.0.0.1:${process.env.SMOKE_PORT}/index.html#projects`);
+    // The deployed frontend uses the localhost origin allowed by Spring through Nginx.
+    await page.goto(`http://localhost:${process.env.SMOKE_PORT}/index.html#projects`);
     const field = id => page.locator('#' + id);
     const navigate = id => page.locator(`.nav-link[href="#${id}"]`).click();
     if (phase === 'create') {
