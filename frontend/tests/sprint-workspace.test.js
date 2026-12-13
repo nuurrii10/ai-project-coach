@@ -419,3 +419,31 @@ test('coach clears stale results on timeout and rejects incomplete statistics', 
     await ui.evaluate('refreshDashboard()');
     assert.match(ui.get('coach-outcome').textContent, /No stories assigned/);
 });
+
+test('invalid statistics from another sprint affect only the project total', async () => {
+    const completed = (sprintId, points) => statistics({
+        sprintId, completedStories: 1, remainingStories: 0,
+        plannedStoryPoints: points, completedStoryPoints: points
+    });
+    let other = completed(20, 3);
+    const ui = workspace({ sprintService: {
+        list: async () => [sprint(10), sprint(20)],
+        listStories: async () => [story(1, { sprintId: 10, status: 'DONE', storyPoints: 8 })],
+        statistics: async id => Number(id) === 10 ? completed(10, 8) : other
+    } });
+    await ui.selectProject(1);
+    await ui.evaluate("chooseSprint('10')");
+    const total = ui.get('velocity-label').nextElementSibling;
+    assert.equal(total.textContent, '11 pts');
+
+    for (other of [{}, null, completed(99, 3), completed(20, -1), completed(20, '3')]) {
+        await ui.evaluate('refreshDashboard()');
+        assert.equal(total.textContent, 'Unavailable');
+        assert.equal(ui.get('dashboard-points-value').textContent, '8 / 8');
+        assert.match(ui.get('coach-outcome').textContent, /8 of 8 planned points/);
+    }
+
+    other = completed(20, 5);
+    await ui.evaluate('refreshDashboard()');
+    assert.equal(total.textContent, '13 pts');
+});

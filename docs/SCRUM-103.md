@@ -1,5 +1,19 @@
 # SCRUM-103 frontend verification
 
+## Dashboard regression check
+
+13 December 2026 · Linux · Node 22.23.5 · Playwright 1.62.1 · Chromium 152
+
+On `98e1643`, a second sprint with missing statistics could turn the project total into `NaN pts`. A null response could also clear the valid sprint shown in Coach. The dashboard now checks the statistics for each sprint before summing the points. If any response is invalid, only the project total shows `Unavailable`. A refresh restores it when valid data returns.
+
+To reproduce, select a sprint with 8 completed points and a second sprint with 3. Keep the first selected and refresh with the second response missing fields, null, carrying a different sprint ID, or returning a negative or string point count. Confirm that Coach and the dashboard still show 8 of 8. Restore the second sprint with 5 completed points and expect 13 in total.
+
+- `npm test` in `frontend` passed 51/51. The new regression failed on the original code and passed after the fix.
+- `npm run test:e2e` passed 9/9 with the HTTP fixture. A separate Chromium check covered the five invalid responses and recovery above.
+- The unchanged backend passed 140/140 with H2 and 140/140 with isolated PostgreSQL 17.12 on JDK 21. No tests were skipped.
+
+## Earlier verification
+
 2026-12-13 · macOS · Node 20.9.0 · ticket branch based on cc1aec1.
 PR 2 (489e47c) also changes planning, HTML and sprint services. Retained the integrated main workspace without importing the separate planning module.
 
