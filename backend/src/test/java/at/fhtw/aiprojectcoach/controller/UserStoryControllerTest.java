@@ -21,9 +21,11 @@ import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -256,5 +258,23 @@ class UserStoryControllerTest {
         mockMvc.perform(get("/api/user-stories/10"))
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.detail").value("An unexpected error occurred. Please try again later."));
+    }
+
+    @Test
+    void deleteUserStoryReturnsNoContent() throws Exception {
+        mockMvc.perform(delete("/api/user-stories/10"))
+                .andExpect(status().isNoContent());
+
+        verify(userStoryService).deleteUserStory(10L);
+    }
+
+    @Test
+    void deleteUserStoryReturnsNotFoundProblemWhenMissing() throws Exception {
+        doThrow(new ResourceNotFoundException("User story with id 99 not found"))
+                .when(userStoryService).deleteUserStory(99L);
+
+        mockMvc.perform(delete("/api/user-stories/99"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("User story with id 99 not found"));
     }
 }

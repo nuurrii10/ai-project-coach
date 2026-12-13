@@ -267,7 +267,7 @@ The main persistent entities are:
 | --- | --- |
 | Project | Project information |
 | UserStory | Requirements, priorities, estimates and statuses |
-| Sprint | Sprint name, goal and dates |
+| Sprint | Sprint name, goal, dates, lifecycle status and the outcome saved at completion |
 | ProjectMember | Project-specific team members |
 
 ### Database Relationships
@@ -302,6 +302,35 @@ Data persists across application and container restarts. Rebuilding the applicat
 | DELETE | /api/user-stories/{storyId}/assignee | Remove a story assignment |
 
 User story responses include the fields `assigneeId` and `assigneeName`.
+
+## Project and User Story Management REST API
+
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| PUT | /api/projects/{id} | Edit a project's name and description (same JSON as create) |
+| DELETE | /api/projects/{id} | Delete a project together with its user stories, sprints and members (204) |
+| DELETE | /api/user-stories/{id} | Delete a user story; it also disappears from its sprint (204) |
+
+Missing records return 404 and invalid input returns 400, both as problem-details JSON with a `detail` message. Other projects are never affected by a deletion. The frontend must ask for confirmation before calling a delete endpoint, because deletions cannot be undone.
+
+## Sprint Lifecycle REST API
+
+A sprint moves through `PLANNED → ACTIVE → COMPLETED`. New sprints are `PLANNED`; the current state is returned as `status` in every sprint response, together with `startedAt` and `completedAt`.
+
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| POST | /api/sprints/{id}/start | Start a planned sprint. Only one active sprint per project (otherwise 409) |
+| POST | /api/sprints/{id}/complete | Complete an active sprint (otherwise 409) |
+| GET | /api/sprints/{id}/outcome | Sprint result for review, retrospective and the AI coach |
+
+When a sprint is completed:
+
+- Its final numbers (stories, completed stories, planned and completed story points) are saved on the sprint.
+- Finished stories (`DONE`) stay in the completed sprint, so the sprint can still be reviewed.
+- Unfinished stories go back to the backlog (`sprintId` becomes empty) and keep their status, so they can be planned into the next sprint.
+- The sprint is closed: stories can no longer be assigned to or removed from it (409).
+
+`GET /api/sprints/{id}/statistics` and `/outcome` return the saved numbers for a completed sprint and live numbers for planned or active sprints, so the Sprint Board and Dashboard show the same values before and after completion. The outcome additionally contains the sprint goal, dates, `unfinishedStories`, `completionRate` (percentage of planned story points completed) and the stories still in the sprint.
 
 ## AI-Assisted Workflow
 

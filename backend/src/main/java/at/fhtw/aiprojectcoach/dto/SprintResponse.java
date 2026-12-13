@@ -13,7 +13,17 @@ public record SprintResponse(
         String goal,
         LocalDate startDate,
         LocalDate endDate,
-        LocalDateTime createdAt) {
+        LocalDateTime createdAt,
+        // PLANNED, ACTIVE or COMPLETED
+        String status,
+        LocalDateTime startedAt,
+        LocalDateTime completedAt) {
+
+    // Short form for a planned sprint (used by older code and tests)
+    public SprintResponse(Long id, Long projectId, String name, String goal,
+                          LocalDate startDate, LocalDate endDate, LocalDateTime createdAt) {
+        this(id, projectId, name, goal, startDate, endDate, createdAt, "PLANNED", null, null);
+    }
 
     public static SprintResponse from(Sprint sprint) {
         return new SprintResponse(
@@ -23,6 +33,9 @@ public record SprintResponse(
                 sprint.getGoal(),
                 sprint.getStartDate(),
                 sprint.getEndDate(),
-                sprint.getCreatedAt());
+                sprint.getCreatedAt(),
+                sprint.getStatus(),
+                sprint.getStartedAt(),
+                sprint.getCompletedAt());
     }
 }

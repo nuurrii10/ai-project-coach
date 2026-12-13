@@ -37,4 +37,17 @@ public class ProjectController {
     public ProjectResponse getProjectById(@PathVariable Long id) {
         return projectService.getProjectById(id);
     }
+
+    // PUT /api/projects/{id} -> edit name and description (same JSON as create)
+    @PutMapping("/{id}")
+    public ProjectResponse updateProject(@PathVariable Long id, @Valid @RequestBody CreateProjectRequest request) {
+        return projectService.updateProject(id, request);
+    }
+
+    // DELETE /api/projects/{id} -> delete the project with its stories, sprints and members
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteProject(@PathVariable Long id) {
+        projectService.deleteProject(id);
+    }
 }

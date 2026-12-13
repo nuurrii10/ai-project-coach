@@ -34,6 +34,27 @@ public class Sprint {
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 
+    // Lifecycle: PLANNED -> ACTIVE (started_at set) -> COMPLETED (completed_at set)
+    @Column(name = "started_at")
+    private LocalDateTime startedAt;
+
+    @Column(name = "completed_at")
+    private LocalDateTime completedAt;
+
+    // Outcome stored when the sprint is completed, so it stays available for review and the AI coach
+    // even after unfinished stories have gone back to the backlog. Empty until then.
+    @Column(name = "total_stories")
+    private Integer totalStories;
+
+    @Column(name = "completed_stories")
+    private Integer completedStories;
+
+    @Column(name = "planned_story_points")
+    private Integer plannedStoryPoints;
+
+    @Column(name = "completed_story_points")
+    private Integer completedStoryPoints;
+
     // Required by JPA
     protected Sprint() {
     }
@@ -120,5 +141,46 @@ public class Sprint {
 
     public LocalDateTime getCreatedAt() {
         return createdAt;
+    }
+
+    public LocalDateTime getStartedAt() {
+        return startedAt;
+    }
+
+    public void setStartedAt(LocalDateTime startedAt) {
+        this.startedAt = startedAt;
+    }
+
+    public LocalDateTime getCompletedAt() {
+        return completedAt;
+    }
+
+    public void setCompletedAt(LocalDateTime completedAt) {
+        this.completedAt = completedAt;
+    }
+
+    public Integer getTotalStories() {
+        return totalStories;
+    }
+
+    public Integer getCompletedStories() {
+        return completedStories;
+    }
+
+    public Integer getPlannedStoryPoints() {
+        return plannedStoryPoints;
+    }
+
+    public Integer getCompletedStoryPoints() {
+        return completedStoryPoints;
+    }
+
+    // Stores the final numbers of the sprint when it is completed
+    public void saveOutcome(int totalStories, int completedStories,
+                            int plannedStoryPoints, int completedStoryPoints) {
+        this.totalStories = totalStories;
+        this.completedStories = completedStories;
+        this.plannedStoryPoints = plannedStoryPoints;
+        this.completedStoryPoints = completedStoryPoints;
     }
 }

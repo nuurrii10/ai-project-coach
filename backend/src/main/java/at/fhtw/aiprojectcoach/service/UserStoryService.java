@@ -110,4 +110,12 @@ public UserStoryResponse updateStoryPoints(Long id, Integer storyPoints) {
     return UserStoryResponse.from(savedUserStory);
 }
 
+    // Deleting a story also removes it from its sprint, because the sprint link is stored on the story
+    public void deleteUserStory(Long id) {
+        UserStory userStory = userStoryRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "User story with id " + id + " not found"));
+        userStoryRepository.delete(userStory);
+    }
+
 }

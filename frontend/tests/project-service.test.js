@@ -7,7 +7,9 @@ const vm = require('node:vm');
 const source = readFileSync(join(__dirname, '../js/project-service.js'), 'utf8');
 
 function services(fetch) {
-    const context = vm.createContext({ fetch, AbortController, setTimeout, clearTimeout, console: { error() {} } });
+    // Simulates the local frontend on port 8765, which calls the backend at http://localhost:8080
+    const window = { location: { port: '8765' } };
+    const context = vm.createContext({ fetch, window, AbortController, setTimeout, clearTimeout, console: { error() {} } });
     vm.runInContext(source, context);
     return vm.runInContext('({ projectService, userStoryService, sprintService })', context);
 }
@@ -173,4 +175,64 @@ test('reports forbidden status transitions with the allowed statuses', async () 
 test('falls back to a generic message when the error body is not JSON', async () => {
     const api = services(async () => ({ ok: false, status: 409, json: async () => { throw new SyntaxError('no json'); } }));
     await assert.rejects(api.projectService.list(), /conflicts with the current state.*HTTP 409/);
+});
+
+test('edits and deletes a project through the backend API', async () => {
+    const calls = [];
+    const api = services(async (url, options = {}) => {
+        calls.push({ url, options });
+        if (options.method === 'DELETE') return { ok: true, status: 204, json: async () => { throw new SyntaxError('no body'); } };
+        return response({ id: 4, name: 'Renamed', description: 'New description' });
+    });
+
+    assert.equal((await api.projectService.update(4, { name: ' Renamed ', description: 'New description' })).name, 'Renamed');
+    assert.equal(await api.projectService.delete(4), null);
+    assert.equal(calls[0].url, 'http://localhost:8080/api/projects/4');
+    assert.equal(calls[0].options.method, 'PUT');
+    assert.deepEqual(JSON.parse(calls[0].options.body), { name: 'Renamed', description: 'New description' });
+    assert.equal(calls[1].url, 'http://localhost:8080/api/projects/4');
+    assert.equal(calls[1].options.method, 'DELETE');
+});
+
+test('deletes a user story and reports a missing story', async () => {
+    const calls = [];
+    const api = services(async (url, options = {}) => {
+        calls.push({ url, options });
+        if (url.endsWith('/99')) return response({ status: 404, detail: 'User story with id 99 not found' }, 404);
+        return { ok: true, status: 204, json: async () => { throw new SyntaxError('no body'); } };
+    });
+
+    assert.equal(await api.userStoryService.delete(12), null);
+    assert.equal(calls[0].url, 'http://localhost:8080/api/user-stories/12');
+    assert.equal(calls[0].options.method, 'DELETE');
+    await assert.rejects(api.userStoryService.delete(99), /User story with id 99 not found \(HTTP 404\)/);
+});
+
+test('starts and completes a sprint and loads its outcome', async () => {
+    const calls = [];
+    const api = services(async (url, options = {}) => {
+        calls.push({ url, options });
+        if (url.endsWith('/start')) return response({ id: 5, status: 'ACTIVE' });
+        if (url.endsWith('/complete')) return response({ id: 5, status: 'COMPLETED' });
+        if (url.endsWith('/outcome')) return response({ sprintId: 5, completionRate: 63, unfinishedStories: 1 });
+        throw new Error(`Unexpected URL: ${url}`);
+    });
+
+    assert.equal((await api.sprintService.start(5)).status, 'ACTIVE');
+    assert.equal((await api.sprintService.complete(5)).status, 'COMPLETED');
+    assert.equal((await api.sprintService.outcome(5)).completionRate, 63);
+    assert.deepEqual(calls.map((call) => [call.options.method || 'GET', call.url]), [
+        ['POST', 'http://localhost:8080/api/sprints/5/start'],
+        ['POST', 'http://localhost:8080/api/sprints/5/complete'],
+        ['GET', 'http://localhost:8080/api/sprints/5/outcome']
+    ]);
+});
+
+test('shows why a sprint cannot be started', async () => {
+    const api = services(async () => response({
+        status: 409,
+        detail: 'This project already has an active sprint. Complete it before starting another one'
+    }, 409));
+
+    await assert.rejects(api.sprintService.start(6), /already has an active sprint.*HTTP 409/);
 });
