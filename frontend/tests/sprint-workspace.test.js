@@ -7,7 +7,7 @@ const { join } = require('node:path');
 const vm = require('node:vm');
 
 const app = readFileSync(join(__dirname, '../js/app.js'), 'utf8');
-const workspaceSource = app.slice(app.indexOf('// Saved backlog stories'), app.indexOf("document.querySelector('#start-retro')"));
+const workspaceSource = app.slice(app.indexOf('// Saved backlog stories'));
 const html = readFileSync(join(__dirname, '../index.html'), 'utf8');
 
 class Element {
@@ -200,6 +200,9 @@ test('late board and dashboard responses cannot leak into a different project', 
     oldStories.resolve([story(100, { sprintId: 10 })]);
     oldStatistics.resolve(statistics({ plannedStoryPoints: 89 }));
     await oldRender;
+    assert.match(ui.get('coach-outcome').textContent, /Sprint 20.*0 of 13 planned points/);
+    assert.equal(ui.get('coach-sprint-select').value, '20');
+    assert.match(ui.get('dashboard-status').textContent, /Story 200/);
     assert.match(ui.get('board-columns').textContent, /Story 200/);
     assert.doesNotMatch(ui.get('board-columns').textContent, /Story 100/);
     assert.match(ui.get('dashboard-current-sprint').textContent, /Sprint 20/);
@@ -391,4 +394,144 @@ test('keeps unknown legacy statuses visible in an Other statuses board column', 
     assert.equal(statusSelect.value, 'BLOCKED');
     assert.match(statusSelect.children[0].textContent, /BLOCKED/);
     assert.match(columns[4].textContent, /Story 1/);
+});
+
+test('coach clears stale results on timeout and rejects incomplete statistics', async () => {
+    let result = statistics();
+    const ui = workspace({ sprintService: {
+        list: async () => [sprint(10)],
+        statistics: async () => {
+            if (!result) throw new Error('The request took too long.');
+            return result;
+        }
+    } });
+    await ui.selectProject(1);
+    await ui.evaluate("chooseSprint('10')");
+    assert.match(ui.get('coach-outcome').textContent, /Sprint 10/);
+    result = null;
+    await ui.evaluate('refreshDashboard()');
+    assert.match(ui.get('coach-outcome').textContent, /too long/);
+    assert.doesNotMatch(ui.get('coach-outcome').textContent, /Sprint 10/);
+    result = {};
+    await ui.evaluate('refreshDashboard()');
+    assert.match(ui.get('coach-outcome').textContent, /Invalid sprint data/);
+    result = statistics({ totalStories: 0, remainingStories: 0, plannedStoryPoints: 0 });
+    await ui.evaluate('refreshDashboard()');
+    assert.match(ui.get('coach-outcome').textContent, /No stories assigned/);
+});
+
+test('invalid statistics from another sprint affect only the project total', async () => {
+    const completed = (sprintId, points) => statistics({
+        sprintId, completedStories: 1, remainingStories: 0,
+        plannedStoryPoints: points, completedStoryPoints: points
+    });
+    let other = completed(20, 3);
+    const ui = workspace({ sprintService: {
+        list: async () => [sprint(10), sprint(20)],
+        listStories: async () => [story(1, { sprintId: 10, status: 'DONE', storyPoints: 8 })],
+        statistics: async id => Number(id) === 10 ? completed(10, 8) : other
+    } });
+    await ui.selectProject(1);
+    await ui.evaluate("chooseSprint('10')");
+    const total = ui.get('velocity-label').nextElementSibling;
+    assert.equal(total.textContent, '11 pts');
+
+    for (other of [{}, null, completed(99, 3), completed(20, -1), completed(20, '3')]) {
+        await ui.evaluate('refreshDashboard()');
+        assert.equal(total.textContent, 'Unavailable');
+        assert.equal(ui.get('dashboard-points-value').textContent, '8 / 8');
+        assert.match(ui.get('coach-outcome').textContent, /8 of 8 planned points/);
+    }
+
+    other = completed(20, 5);
+    await ui.evaluate('refreshDashboard()');
+    assert.equal(total.textContent, '13 pts');
+});
+
+test('switching projects clears backlog and board filters that would hide the next project', async () => {
+    const ui = workspace({ userStoryService: { list: async id => [story(Number(id))] } });
+    await ui.selectProject(1);
+    const filters = ['backlog-search', 'backlog-priority', 'backlog-status', 'board-priority'];
+    for (const id of filters) ui.get(id).value = 'HIGH';
+    await ui.selectProject(2);
+    for (const id of filters) assert.equal(ui.get(id).value, '');
+    assert.match(ui.get('backlog-rows').textContent, /Story 2/);
+});
+
+test('one snapshot drives the board, coach and dashboard and includes the actual sprint goal', async () => {
+    let reads = 0;
+    const ui = workspace({ sprintService: {
+        list: async () => [sprint(10)],
+        listStories: async () => [story(1, { projectId: 1, sprintId: 10, storyPoints: 8 })],
+        statistics: async () => { reads++; return statistics(); }
+    } });
+    await ui.selectProject(1);
+    await ui.evaluate("chooseSprint('10')");
+    assert.equal(reads, 1);
+    assert.match(ui.get('coach-outcome').textContent, /Goal 10/);
+    assert.match(ui.get('board-title-subtitle').textContent, /0 of 8/);
+    assert.equal(ui.get('dashboard-points-value').textContent, '0 / 8');
+});
+
+test('inconsistent counts and foreign stories cannot populate sprint views', async () => {
+    let result = statistics();
+    let item = story(1, { projectId: 1, sprintId: 10, storyPoints: 8 });
+    const ui = workspace({ sprintService: {
+        list: async () => [sprint(10)],
+        listStories: async () => [item],
+        statistics: async () => result
+    } });
+    await ui.selectProject(1);
+    for (const [stats, fields] of [
+        [statistics({ completedStoryPoints: 9 }), {}],
+        [statistics({ remainingStories: 2 }), {}],
+        [statistics(), { projectId: 2 }],
+        [statistics(), { sprintId: 20 }]
+    ]) {
+        result = stats;
+        item = story(1, { projectId: 1, sprintId: 10, ...fields });
+        await ui.evaluate("chooseSprint('10')");
+        assert.match(ui.get('coach-outcome').textContent, /Invalid sprint data/);
+        assert.equal(ui.get('dashboard-points-value').textContent, 'Unavailable');
+        assert.equal(ui.get('board-columns').children.length, 0);
+        assert.match(ui.get('board-count').textContent, /Invalid sprint data/);
+    }
+});
+
+test('failed sprint reload clears stale board data and retry restores the previous sprint', async () => {
+    let unavailable = false;
+    const ui = workspace({ sprintService: {
+        list: async () => {
+            if (unavailable) throw new Error('Try again.');
+            return [sprint(10)];
+        },
+        listStories: async () => [story(1, { sprintId: 10 })]
+    } });
+    await ui.selectProject(1);
+    await ui.evaluate("chooseSprint('10')");
+    assert.match(ui.get('board-columns').textContent, /Story 1/);
+    unavailable = true;
+    await ui.get('coach-refresh').emit('click');
+    assert.equal(ui.get('board-columns').children.length, 0);
+    assert.match(ui.get('board-count').textContent, /Could not load sprints/);
+    assert.equal(ui.get('planning-sprint-select').disabled, true);
+    assert.equal(ui.get('dashboard-refresh').disabled, false);
+    unavailable = false;
+    await ui.get('dashboard-refresh').emit('click');
+    assert.equal(ui.get('coach-sprint-select').value, '10');
+    assert.match(ui.get('board-columns').textContent, /Story 1/);
+    assert.match(ui.get('coach-outcome').textContent, /Sprint 10/);
+});
+
+test('planning preserves a draft until the saved estimate changes in the backlog', async () => {
+    let saved = 3;
+    const ui = workspace({ userStoryService: { list: async () => [story(1, { storyPoints: saved })] } });
+    await ui.selectProject(1);
+    ui.evaluate("selectVote('8')");
+    await ui.get('reload-stories').emit('click');
+    assert.equal(ui.evaluate('selectedVote'), '8');
+    saved = 5;
+    await ui.get('reload-stories').emit('click');
+    assert.equal(ui.evaluate('selectedVote'), '5');
+    assert.match(ui.get('planning-story-details').textContent, /Saved estimate: 5 points/);
 });

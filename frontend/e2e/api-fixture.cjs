@@ -47,6 +47,7 @@ async function installApi(page, options = {}) {
         const respond = (json, status = 200) => route.fulfill({ status, json, headers });
         if (method === 'OPTIONS') return route.fulfill({ status: 204, headers });
         const body = request.postData() ? request.postDataJSON() : undefined;
+        if (method === 'GET' && /^\/api\/projects\/\d+\/members$/.test(pathname)) return respond([]);
         if (pathname === '/api/projects' && method === 'GET') return respond(state.projects);
         let match = pathname.match(/^\/api\/projects\/(\d+)$/);
         if (match && method === 'GET') return respond(state.projects.find((project) => project.id === Number(match[1])));
