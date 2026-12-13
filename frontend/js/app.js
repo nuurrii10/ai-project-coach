@@ -24,7 +24,13 @@ function showPage(pageId, moveFocus = false) {
     const title = activePage.querySelector("h2").textContent;
     const headerTitle = document.querySelector("#app-page-title");
     headerTitle.textContent = title;
-    document.querySelector("#app-page-subtitle").textContent = activePage.querySelector(".page-heading p:last-child").textContent;
+    // Dynamic sprint headings can change after navigation or a project switch.
+    const subtitles = {
+        dashboard: 'Project and sprint overview',
+        'sprint-board': 'Track stories in the selected sprint'
+    };
+    document.querySelector("#app-page-subtitle").textContent =
+        subtitles[activePage.id] || activePage.querySelector(".page-heading p:last-child").textContent;
     document.querySelector("#header-sprint-board").hidden = activePage.id !== "dashboard";
     document.querySelectorAll(".header-action").forEach((action) => {
         action.hidden = action.dataset.page !== activePage.id;
@@ -49,123 +55,6 @@ window.addEventListener("hashchange", () => {
 window.addEventListener("load", () => window.scrollTo(0, 0));
 
 showPage(window.location.hash.slice(1));
-
-// Demo service boundary: replace list/update with real API calls when available.
-// Only requests for groups owned by the demo user are included. The future backend
-// must enforce ownership and persist decisions; this preview has no authentication.
-const joinRequestService = (() => {
-    const requests = [
-        { id: "jr-1", requesterName: "Alex Morgan", studyGroup: "Software Engineering", status: "pending" },
-        { id: "jr-2", requesterName: "Sam Taylor", studyGroup: "Software Engineering", status: "pending" },
-        { id: "jr-3", requesterName: "Jordan Lee", studyGroup: "Database Systems", status: "pending" }
-    ];
-
-    return {
-        async list() {
-            return requests.map((request) => ({ ...request }));
-        },
-        async update(id, status, { simulateFailure = false } = {}) {
-            const request = requests.find((item) => item.id === id);
-            if (simulateFailure) throw new Error("Simulated demo failure");
-            if (!request || request.status !== "pending" || !["approved", "rejected"].includes(status)) {
-                throw new Error("Request cannot be updated");
-            }
-            request.status = status;
-            return { ...request };
-        }
-    };
-})();
-
-const requestList = document.querySelector("#request-list");
-const requestTemplate = document.querySelector("#request-card-template");
-const requestSummary = document.querySelector("#request-summary");
-const requestSuccess = document.querySelector("#request-success");
-const requestError = document.querySelector("#request-error");
-const requestsEmpty = document.querySelector("#requests-empty");
-const retryRequests = document.querySelector("#retry-requests");
-const failNextRequest = document.querySelector("#fail-next-request");
-let joinRequests = [];
-const busyRequests = new Set();
-
-function updateRequestSummary() {
-    const pending = joinRequests.filter((request) => request.status === "pending").length;
-    requestSummary.textContent = `${pending} pending · ${joinRequests.length - pending} reviewed`;
-    requestsEmpty.hidden = pending !== 0;
-}
-
-function updateRequestCard(card, request) {
-    const status = card.querySelector(".request-status");
-    const busy = busyRequests.has(request.id);
-    status.textContent = request.status[0].toUpperCase() + request.status.slice(1);
-    status.dataset.status = request.status;
-    card.setAttribute("aria-busy", String(busy));
-    card.querySelectorAll("button").forEach((button) => {
-        button.disabled = busy || request.status !== "pending";
-    });
-}
-
-async function decideJoinRequest(card, id, decision) {
-    const request = joinRequests.find((item) => item.id === id);
-    if (!request || request.status !== "pending" || busyRequests.has(id)) return;
-
-    requestSuccess.textContent = "";
-    requestError.textContent = "";
-    busyRequests.add(id);
-    updateRequestCard(card, request);
-    const simulateFailure = failNextRequest.checked;
-    failNextRequest.checked = false;
-
-    try {
-        const updated = await joinRequestService.update(id, decision, { simulateFailure });
-        Object.assign(request, updated);
-        updateRequestCard(card, request);
-        requestSuccess.textContent = `${request.requesterName}'s request to join ${request.studyGroup} was ${request.status}.`;
-        updateRequestSummary();
-        // Keep keyboard focus in the reviewed card when its actions become disabled.
-        if (document.querySelector("#join-requests").hidden === false) {
-            card.querySelector(".request-status").focus({ preventScroll: true });
-        }
-    } catch {
-        const action = decision === "approved" ? "approve" : "reject";
-        requestError.textContent = `We couldn't ${action} ${request.requesterName}'s request to join ${request.studyGroup}. The request is still pending. Please try again.`;
-    } finally {
-        busyRequests.delete(id);
-        updateRequestCard(card, request);
-    }
-}
-
-async function loadJoinRequests() {
-    retryRequests.hidden = true;
-    requestError.textContent = "";
-    requestSummary.textContent = "Loading requests…";
-    requestList.setAttribute("aria-busy", "true");
-    try {
-        joinRequests = await joinRequestService.list();
-        requestList.replaceChildren();
-        joinRequests.forEach((request) => {
-            const card = requestTemplate.content.firstElementChild.cloneNode(true);
-            card.querySelector(".requester-name").textContent = request.requesterName;
-            card.querySelector(".request-group").textContent = request.studyGroup;
-            card.querySelectorAll("button").forEach((button) => {
-                const action = button.dataset.decision === "approved" ? "Approve" : "Reject";
-                button.setAttribute("aria-label", `${action} ${request.requesterName}'s request to join ${request.studyGroup}`);
-                button.addEventListener("click", () => decideJoinRequest(card, request.id, button.dataset.decision));
-            });
-            updateRequestCard(card, request);
-            requestList.append(card);
-        });
-        updateRequestSummary();
-    } catch {
-        requestSummary.textContent = "Requests unavailable";
-        requestError.textContent = "We couldn't load the study group requests. Please try loading them again.";
-        retryRequests.hidden = false;
-    } finally {
-        requestList.setAttribute("aria-busy", "false");
-    }
-}
-
-retryRequests.addEventListener("click", loadJoinRequests);
-loadJoinRequests();
 
 // Saved backlog stories belong to the currently selected backend project.
 let currentStoryProjectId = null;
@@ -201,7 +90,30 @@ function selectedSprint() {
     return projectSprints.find((sprint) => String(sprint.id) === String(selectedSprintId));
 }
 
+function renderSnapshot(sprint, stats, stories) {
+    const outcome = document.querySelector('#coach-outcome');
+    const status = document.querySelector('#dashboard-status');
+    outcome.replaceChildren(makeElement('h4', sprint.name));
+    status.replaceChildren();
+    if (!stats.totalStories) {
+        outcome.append(makeElement('p', 'No stories assigned to this sprint.'));
+        status.append(makeElement('li', 'No stories assigned.'));
+        return;
+    }
+    outcome.append(
+        makeElement('p', `${stats.completedStories} of ${stats.totalStories} stories complete`),
+        makeElement('p', `${stats.completedStoryPoints} of ${stats.plannedStoryPoints} planned points complete`),
+        makeElement('p', `${stats.remainingStories} stories remaining`)
+    );
+    for (const story of stories.slice(0, 5)) {
+        status.append(makeElement('li', `${story.title} · ${formatStoryStatus(story.status)}`));
+    }
+}
+
 function resetDashboard(message) {
+    document.querySelector('#coach-outcome').textContent = message;
+    document.querySelector('#dashboard-status').replaceChildren(makeElement('li', message));
+    document.querySelector('#coach-refresh').disabled = !currentStoryProjectId || sprintsLoading;
     document.querySelector('#dashboard-sprint-subtitle').textContent = message;
     document.querySelector('#dashboard-progress-value').textContent = '0%';
     document.querySelector('#dashboard-progress-description').textContent = message;
@@ -261,6 +173,12 @@ async function refreshDashboard() {
             sprintService.listStories(sprint.id)
         ]);
         if (!isCurrent()) return;
+        const fields = ['completedStories', 'totalStories', 'remainingStories', 'plannedStoryPoints', 'completedStoryPoints'];
+        if (!Array.isArray(stories) || fields.some(key => !Number.isInteger(statistics?.[key]) || statistics[key] < 0)
+            || (statistics.sprintId != null && String(statistics.sprintId) !== String(sprint.id))) {
+            throw new Error('Invalid sprint data. Refresh to retry.');
+        }
+        renderSnapshot(sprint, statistics, stories);
         const percent = statistics.plannedStoryPoints > 0
             ? Math.round(statistics.completedStoryPoints / statistics.plannedStoryPoints * 100)
             : 0;
@@ -311,23 +229,27 @@ async function refreshDashboard() {
                 attentionList.append(item);
             });
         if (!attentionList.children.length) {
-            attentionList.append(makeElement('li', 'No open stories. All sprint work is complete.'));
+            attentionList.append(makeElement('li', stories.length ? 'No open stories.' : 'No stories assigned.'));
         }
         updateSidebarSprint(sprint, statistics);
         const sprintSnapshot = projectSprints.slice();
-        const completedSprintStats = await Promise.all(
+        const completedSprintStats = await Promise.allSettled(
             sprintSnapshot.map((item) => item.id === sprint.id ? statistics : sprintService.statistics(item.id))
         );
         if (!isCurrent()) return;
-        const velocity = completedSprintStats.reduce((sum, item) => sum + item.completedStoryPoints, 0);
+
         const velocityCard = document.querySelector('#velocity-label').nextElementSibling;
         const velocityDescription = velocityCard.nextElementSibling;
+        if (completedSprintStats.some(result => result.status === 'rejected')) {
+            velocityCard.textContent = 'Unavailable';
+            return;
+        }
+        const velocity = completedSprintStats.reduce((sum, item) => sum + item.value.completedStoryPoints, 0);
         velocityCard.textContent = `${velocity} pts`;
         velocityDescription.textContent = `Completed points across ${sprintSnapshot.length} project sprints`;
     } catch (error) {
         if (!isCurrent()) return;
-        document.querySelector('#dashboard-progress-description').textContent =
-            `Could not load sprint data: ${error.message}`;
+        resetDashboard(`Could not load sprint data: ${error.message}`);
     }
 }
 
@@ -1058,7 +980,7 @@ function renderPlanningStory() {
 
 function renderSprintSelectors() {
     const sprint = selectedSprint();
-    ['#planning-sprint-select', '#board-sprint-select', '#dashboard-sprint-select'].forEach((selector) => {
+    sprintSelectors.forEach((selector) => {
         const select = document.querySelector(selector);
         select.replaceChildren();
         const placeholder = makeElement('option', !currentStoryProjectId ? 'Select a project first'
@@ -1090,6 +1012,8 @@ async function loadProjectSprints() {
     sprintsLoading = Boolean(context.id);
     renderSprintSelectors();
     if (!context.id) return;
+    ++dashboardLoadVersion;
+    resetDashboard('Loading sprints…');
     try {
         const sprints = await sprintService.list(context.id);
         if (version !== sprintLoadVersion || !isCurrentProject(context)) return;
@@ -1099,12 +1023,14 @@ async function loadProjectSprints() {
         document.querySelector('#planning-story-error').textContent = '';
     } catch (error) {
         if (version !== sprintLoadVersion || !isCurrentProject(context)) return;
+        resetDashboard(`Could not load sprints. ${error.message}`);
         document.querySelector('#planning-story-error').textContent = `Could not load sprints. ${error.message}`;
         document.querySelector('#board-count').textContent = `Could not load sprints. ${error.message}`;
         return;
     } finally {
         if (version === sprintLoadVersion && isCurrentProject(context)) {
             sprintsLoading = false;
+            document.querySelector('#coach-refresh').disabled = false;
             renderSprintSelectors();
         }
     }
@@ -1119,7 +1045,8 @@ async function chooseSprint(value) {
     await Promise.all([renderSprintBoard(), refreshDashboard()]);
 }
 
-['#planning-sprint-select', '#board-sprint-select', '#dashboard-sprint-select'].forEach((selector) => {
+const sprintSelectors = ['#planning-sprint-select', '#board-sprint-select', '#dashboard-sprint-select', '#coach-sprint-select'];
+sprintSelectors.forEach((selector) => {
     document.querySelector(selector).addEventListener('change', (event) => chooseSprint(event.target.value));
 });
 
@@ -1569,28 +1496,4 @@ sprintForm.addEventListener('submit', async (event) => {
     }
 });
 
-document.querySelector('#start-retro').addEventListener('click', () => {
-    document.querySelector('#team-retrospective').hidden = false;
-    document.querySelector('#retro-notes').focus();
-});
-document.querySelector('#ask-coach').addEventListener('click', () => {
-    document.querySelector('#coach-followup').hidden = false;
-    document.querySelector('#coach-question').focus();
-});
-document.querySelector('#create-actions').addEventListener('click', (event) => {
-    event.target.disabled = true;
-    event.target.textContent = '3 Demo Action Items Created';
-    previewMessage('The three suggested improvements are marked as Sprint 5 demo action items. They reset on refresh.');
-});
-document.querySelector('#export-summary').addEventListener('click', () => {
-    const text = 'AI Project Coach — Sprint 4 demo retrospective\nPlanned: 34 points. Completed: 21 points (8/13 stories). Carry-over: 13 points.\n\nSuggested actions:\n1. Confirm authentication API ownership and test data.\n2. Set a daily review handoff.\n3. Protect sprint scope.\n\nTeam notes:\n' + document.querySelector('#retro-notes').value;
-    const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
-    const link = makeElement('a');
-    link.href = url;
-    link.download = 'sprint-4-demo-retrospective.txt';
-    document.body.append(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    previewMessage('Demo retrospective summary exported as a text file.');
-});
+document.querySelector('#coach-refresh').addEventListener('click', loadProjectSprints);

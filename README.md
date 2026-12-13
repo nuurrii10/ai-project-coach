@@ -427,7 +427,7 @@ A clean installation should be verified by a team member using a fresh repositor
 - Gemini functionality depends on provider availability, model access and quota.
 - AI-generated content and story point suggestions require human review.
 - Hibernate schema updates are used for database initialization and evolution; a dedicated migration framework is not implemented.
-- AI Coach retrospective and study-group mockups remain prototype functionality.
+- AI Coach shows current sprint statistics. Lifecycle transitions, final snapshots, AI retrospectives and activity history are unavailable.
 - The Docker deployment has been implemented for development and testing. Public production hosting, HTTPS and access protection are not configured.
 - Access from a shared remote environment requires additional network and deployment verification.
 

@@ -7,7 +7,7 @@ const { join } = require('node:path');
 const vm = require('node:vm');
 
 const app = readFileSync(join(__dirname, '../js/app.js'), 'utf8');
-const workspaceSource = app.slice(app.indexOf('// Saved backlog stories'), app.indexOf("document.querySelector('#start-retro')"));
+const workspaceSource = app.slice(app.indexOf('// Saved backlog stories'));
 const html = readFileSync(join(__dirname, '../index.html'), 'utf8');
 
 class Element {
@@ -200,6 +200,9 @@ test('late board and dashboard responses cannot leak into a different project', 
     oldStories.resolve([story(100, { sprintId: 10 })]);
     oldStatistics.resolve(statistics({ plannedStoryPoints: 89 }));
     await oldRender;
+    assert.match(ui.get('coach-outcome').textContent, /Sprint 20.*0 of 13 planned points/);
+    assert.equal(ui.get('coach-sprint-select').value, '20');
+    assert.match(ui.get('dashboard-status').textContent, /Story 200/);
     assert.match(ui.get('board-columns').textContent, /Story 200/);
     assert.doesNotMatch(ui.get('board-columns').textContent, /Story 100/);
     assert.match(ui.get('dashboard-current-sprint').textContent, /Sprint 20/);
@@ -391,4 +394,28 @@ test('keeps unknown legacy statuses visible in an Other statuses board column', 
     assert.equal(statusSelect.value, 'BLOCKED');
     assert.match(statusSelect.children[0].textContent, /BLOCKED/);
     assert.match(columns[4].textContent, /Story 1/);
+});
+
+test('coach clears stale results on timeout and rejects incomplete statistics', async () => {
+    let result = statistics();
+    const ui = workspace({ sprintService: {
+        list: async () => [sprint(10)],
+        statistics: async () => {
+            if (!result) throw new Error('The request took too long.');
+            return result;
+        }
+    } });
+    await ui.selectProject(1);
+    await ui.evaluate("chooseSprint('10')");
+    assert.match(ui.get('coach-outcome').textContent, /Sprint 10/);
+    result = null;
+    await ui.evaluate('refreshDashboard()');
+    assert.match(ui.get('coach-outcome').textContent, /too long/);
+    assert.doesNotMatch(ui.get('coach-outcome').textContent, /Sprint 10/);
+    result = {};
+    await ui.evaluate('refreshDashboard()');
+    assert.match(ui.get('coach-outcome').textContent, /Invalid sprint data/);
+    result = statistics({ totalStories: 0, remainingStories: 0, plannedStoryPoints: 0 });
+    await ui.evaluate('refreshDashboard()');
+    assert.match(ui.get('coach-outcome').textContent, /No stories assigned/);
 });

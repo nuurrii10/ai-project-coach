@@ -53,8 +53,6 @@
                     <button class="request-button request-button-primary header-action" data-page="sprint-planning" id="add-to-sprint" type="button" disabled hidden>Add to selected sprint</button>
                     <button class="request-button header-action" data-page="sprint-board" id="open-sprint-dialog" type="button" hidden>Create Sprint</button>
                     <a class="request-button request-button-primary header-action" data-page="sprint-board" href="#backlog" hidden>Add Story</a>
-                    <button class="request-button header-action" data-page="ai-coach" id="export-summary" type="button" hidden>Export Summary</button>
-                    <button class="request-button request-button-primary header-action" data-page="ai-coach" id="start-retro" type="button" hidden>Start Team Retrospective</button>
                 </div>
             </header>
 
@@ -112,28 +110,17 @@
                         <div class="dashboard-secondary">
                             <article class="panel coach-panel" aria-labelledby="recommendation-title">
                                 <h3 id="recommendation-title">AI Coach recommendation</h3>
-                                <p class="panel-subtitle">Based on Sprint 4 activity</p>
-                                <span class="risk-badge">Delivery risk</span>
-                                <p class="recommendation-copy">Review the 2 blocked stories before taking on new work.</p>
-                                <p class="panel-copy">Both sample blockers depend on the authentication API. Resolving the dependency could release 8 story points and lower delivery risk.</p>
+                                <p class="panel-copy">AI recommendations are unavailable. Open AI Coach to review current sprint results.</p>
                                 <div class="panel-action"><a class="request-button" href="#ai-coach">Open AI Coach</a></div>
                             </article>
 
                             <article class="panel activity-panel" aria-labelledby="activity-title">
-                                <h3 id="activity-title">Team activity</h3>
-                                <ul class="activity-list">
-                                    <li>Stephan moved US-023 to Review / Test</li>
-                                    <li>Aladam added 3 acceptance criteria to US-024</li>
-                                    <li>Markus completed US-015 · 3 points</li>
-                                </ul>
+                                <h3 id="activity-title">Sprint story status</h3>
+                                <ul class="activity-list" id="dashboard-status"></ul>
                             </article>
                         </div>
                     </div>
 
-                    <article class="panel study-groups-panel" aria-labelledby="study-groups-title">
-                        <div><h3 id="study-groups-title">Study groups</h3><p class="panel-copy">Manage membership requests for the study groups you own.</p></div>
-                        <a class="request-button" href="#join-requests">Manage join requests</a>
-                    </article>
                 </section>
 
                 <section id="projects" class="page" aria-labelledby="projects-title" hidden>
@@ -186,7 +173,7 @@
                                 <h3>1. Describe the requirement</h3>
                                 <p class="panel-subtitle">Include the user, their goal, and any important constraints.</p>
                                 <label class="field-label" for="story-requirement">Requirement</label>
-                                <textarea id="story-requirement" rows="7" maxlength="2000" required aria-describedby="requirement-help" placeholder="For example: Students can request access to a study group. The owner must approve them before they can see private posts."></textarea>
+                                <textarea id="story-requirement" rows="7" maxlength="2000" required aria-describedby="requirement-help" placeholder="For example: Team members can filter stories by priority."></textarea>
                                 <p id="requirement-help" class="field-help">Up to 2,000 characters. <span id="requirement-count"></span></p>
                                 <button id="generate-story" class="request-button request-button-primary full-width" type="submit" disabled>Generate User Story</button>
                                 <p class="field-help">Gemini creates an unsaved draft. Review and accept it to add it to your project.</p>
@@ -283,52 +270,26 @@
                 </section>
 
                 <section id="ai-coach" class="page" aria-labelledby="coach-title" hidden>
-                    <div class="page-heading"><h2 id="coach-title">AI Retrospective / Project Coach</h2><p>Sprint 4 completed · Sample AI analysis from board history and team activity</p></div>
-                    <div class="overview-grid"><article class="overview-card"><h3>Planned story points</h3><p class="card-value">34</p><p class="card-description">13 total stories</p></article><article class="overview-card"><h3>Completed story points</h3><p class="card-value">21</p><p class="card-description">8 completed stories</p></article><article class="overview-card"><h3>Carry-over stories</h3><p class="card-value">5</p><p class="card-description">13 points · 5 carry-over stories</p></article><article class="overview-card"><h3>Average cycle time</h3><p class="card-value">4.2 days</p><p class="card-description">0.8 days slower than Sprint 3</p></article></div>
-                    <div class="retro-grid"><div class="stack"><article class="panel"><h3>Sprint outcome</h3><p class="panel-subtitle">Planned versus completed points</p><div class="progress-label"><span>Planned</span><strong>34 pts · 13 stories</strong></div><progress value="34" max="34" aria-label="Planned: 34 story points">34</progress><div class="progress-label"><span>Completed</span><strong>21 pts · 8 stories</strong></div><progress value="21" max="34" aria-label="Completed: 21 of 34 story points">21</progress></article><article class="panel grow"><h3>Delivery signals</h3><dl class="signal-list"><div><dt>Stories completed</dt><dd>8 / 13</dd></div><div><dt>Blocked time</dt><dd>6.5 days</dd></div><div><dt>Reopened stories</dt><dd>2</dd></div><div><dt>Scope added mid-sprint</dt><dd>5 pts</dd></div></dl></article></div>
-                        <article class="panel"><h3>AI Coach analysis</h3><p class="panel-subtitle">AI identifies possible problems and suggests improvements. The team discusses and decides what to do. Demo analysis only.</p><div class="analysis-grid"><div><div class="panel-heading"><h4>Possible problems</h4><span class="risk-badge">AI detected 3</span></div><div class="analysis-card"><h5>! Authentication work is blocking delivery</h5><span class="muted">High impact</span><p>Two stories waited more than three days for the same API dependency.</p></div><div class="analysis-card"><h5>! Review work is clustering late</h5><span class="muted">Medium impact</span><p>Six of eight completed stories entered review in the final three sprint days.</p></div><div class="analysis-card"><h5>! Mid-sprint scope increased delivery pressure</h5><span class="muted">Medium impact</span><p>5 story points were added after the sprint started, increasing the committed workload.</p></div></div>
-                            <div><h4>Suggested improvements for Sprint 5</h4><span class="status-badge">Next sprint</span><ol class="improvement-list"><li><h5>Schedule an authentication dependency check</h5><p>Confirm API ownership and test data before Sprint 5 begins.</p></li><li><h5>Set a daily review handoff</h5><p>Reserve 30 minutes each afternoon for code review and QA assignment.</p></li><li><h5>Protect the sprint scope</h5><p>Avoid adding new work during an active sprint unless equivalent scope is removed or the change is explicitly agreed by the team.</p></li></ol><button id="create-actions" class="request-button request-button-primary full-width" type="button">Create Sprint 5 Action Items</button><button id="ask-coach" class="request-button full-width spaced-button" type="button">Ask AI Coach a Follow-up</button><div id="coach-followup" hidden><label class="field-label" for="coach-question">Team follow-up question</label><textarea id="coach-question" rows="3" placeholder="What should the team discuss next?"></textarea><p class="field-help">Use this question during your team discussion. Live AI answers are not connected.</p></div></div></div>
-                            <div id="team-retrospective" class="panel-action" hidden><label class="field-label" for="retro-notes">Team retrospective notes</label><textarea id="retro-notes" rows="4" placeholder="What went well? What should change next sprint?"></textarea><p class="field-help">Discussion notes stay in this preview until refresh.</p></div>
+                    <div class="page-heading"><h2 id="coach-title">AI Coach and retrospective</h2><p>Review current sprint data with your team.</p></div>
+                    <div class="toolbar">
+                        <label for="coach-sprint-select">Sprint</label>
+                        <select id="coach-sprint-select" disabled></select>
+                        <button class="request-button" id="coach-refresh" type="button">Refresh</button>
+                    </div>
+                    <div class="retro-grid">
+                        <article class="panel">
+                            <h3>Sprint snapshot</h3>
+                            <p class="panel-subtitle">Current assignments and estimates. Sprint completion is unavailable.</p>
+                            <div id="coach-outcome" role="status"></div>
+                        </article>
+                        <article class="panel">
+                            <h3>AI retrospective</h3>
+                            <p class="panel-copy">AI analysis, recommendations and retrospective questions are unavailable for this deployment.</p>
+                            <a class="request-button" href="#sprint-board">Review sprint stories</a>
                         </article>
                     </div>
                 </section>
 
-                <section id="join-requests" class="page join-requests-page" data-nav-parent="dashboard" aria-labelledby="join-requests-title" hidden>
-                    <a class="back-link" href="#dashboard">← Back to Dashboard</a>
-                    <div class="page-heading">
-                        <p class="eyebrow">Study groups · Owner workspace</p>
-                        <h2 id="join-requests-title" tabindex="-1">Join Requests</h2>
-                        <p>Review who wants to join the study groups you own.</p>
-                    </div>
-                    <div class="requests-demo">
-                        <p><strong>Demo data.</strong> Decisions apply to this preview only and reset when you refresh.</p>
-                        <label><input id="fail-next-request" type="checkbox"> Simulate a failure on the next approval or rejection</label>
-                    </div>
-                    <p id="request-success" class="request-message" role="status" aria-atomic="true"></p>
-                    <p id="request-error" class="request-message request-message-error" role="alert" aria-atomic="true"></p>
-                    <div class="requests-heading">
-                        <h3>Study group requests</h3>
-                        <p id="request-summary" role="status" aria-atomic="true">Loading requests…</p>
-                    </div>
-                    <p id="requests-empty" class="requests-empty" hidden>No pending requests. All study group requests have been reviewed.</p>
-                    <ul id="request-list" class="request-list" aria-label="Study group join requests" aria-busy="true"></ul>
-                    <button id="retry-requests" class="request-button" type="button" hidden>Retry loading requests</button>
-                    <noscript><p>Enable JavaScript to review and approve study group join requests.</p></noscript>
-                </section>
-
-                <template id="request-card-template">
-                    <li class="request-card">
-                        <div class="request-details">
-                            <h4 class="requester-name"></h4>
-                            <p>Study group: <span class="request-group"></span></p>
-                            <p>Status: <span class="request-status" tabindex="-1"></span></p>
-                        </div>
-                        <div class="request-actions">
-                            <button class="request-button request-button-primary" type="button" data-decision="approved">Approve</button>
-                            <button class="request-button" type="button" data-decision="rejected">Reject</button>
-                        </div>
-                    </li>
-                </template>
                 <dialog id="story-dialog" aria-labelledby="story-dialog-title" aria-describedby="story-dialog-help">
                     <form id="story-form" novalidate>
                         <h2 id="story-dialog-title">Create User Story</h2>
@@ -419,7 +380,7 @@
                     </form>
                 </dialog>
             </main>
-            <footer class="app-footer">AI Project Coach <span>University project · Review AI suggestions before saving</span><a href="jira-mockups/">Jira ticket mockups</a></footer>
+            <footer class="app-footer">AI Project Coach <span>University project · Review AI suggestions before saving</span></footer>
         </div>
     </div>
     <script src="js/project-service.js"></script>
