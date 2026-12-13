@@ -62,7 +62,7 @@ progress::-moz-progress-bar { background: #333; }
 .attention-panel { flex: 1; min-height: 388px; }
 .story-list { list-style: none; margin: 0; padding: 0; }
 .story-list li { display: grid; grid-template-columns: 70px minmax(0, 1fr) 55px 126px; align-items: center; gap: 16px; padding: 22px 0; border-bottom: 1px solid var(--border); }
-.story-points { color: var(--muted); font-size: 14px; }
+.story-points { overflow-wrap: anywhere; color: var(--muted); font-size: 14px; }
 .status-badge { display: inline-block; padding: 4px 8px; border: 1px solid var(--border); border-radius: 3px; background: #f5f5f5; font-size: 12px; font-weight: 700; }
 .risk-badge { display: inline-block; padding: 7px 10px; border-radius: 2px; background: #333; color: #fff; font-size: 13px; font-weight: 700; }
 .recommendation-copy { margin: 18px 0; font-size: 16px; }
@@ -139,7 +139,8 @@ h5 { margin: 0 0 6px; font-size: 12px; }
 .toolbar-summary { margin: 0 0 0 auto; color: var(--muted); font-size: 12px; }
 .search-field { width: min(320px, 100%); }
 .search-field input { width: 100%; }
-.table-panel { border: 1px solid var(--border); border-radius: 2px; background: #fff; overflow-x: auto; }
+/* Keep absolutely positioned table labels inside the horizontal scroll area. */
+.table-panel { position: relative; border: 1px solid var(--border); border-radius: 2px; background: #fff; overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; text-align: left; }
 th { padding: 14px; background: #f5f5f5; color: var(--muted); font-size: 11px; text-transform: uppercase; }
 td { padding: 22px 14px; border-top: 1px solid var(--border); font-size: 12px; }
@@ -178,11 +179,7 @@ td:nth-child(2) { min-width: 240px; }
 .selected-story-grid > div + div h4 { font-size: 12px; }
 .compact li { margin: 8px 0; font-size: 11px; }
 .planning-grid { display: grid; grid-template-columns: minmax(0, 2.7fr) minmax(0, 1fr); gap: 16px; }
-.estimate-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-.estimate-card { padding: 12px 8px; border: 1px solid var(--border); border-radius: 2px; background: #f5f5f5; text-align: center; }
 .avatar { display: inline-grid; place-items: center; min-width: 28px; min-height: 28px; padding: 3px; border: 1px solid #999; background: #e0e0e0; color: #262626; font-size: 10px; font-weight: 700; }
-.estimate-card p { margin: 8px 0 4px; font-size: 12px; }
-.estimate-card strong { display: block; font-size: 24px; }
 .vote-fieldset { margin: 16px 0 0; padding: 12px 0 0; border: 0; border-top: 1px solid var(--border); }
 .vote-fieldset legend { padding: 0 8px 0 0; font-size: 12px; font-weight: 700; }
 .vote-fieldset p { margin: 0 0 10px; text-align: right; color: var(--muted); font-size: 11px; }
@@ -311,7 +308,6 @@ dialog h2 { margin-top: 0; font-size: 20px; }
     .analysis-grid { gap: 16px; }
     .board-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .board-column { min-height: 360px; }
-    .estimate-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 900px) {
     .assistant-grid, .selected-story-grid { grid-template-columns: minmax(0, 1fr); }
@@ -324,7 +320,6 @@ dialog h2 { margin-top: 0; font-size: 20px; }
     .analysis-grid, .board-grid { grid-template-columns: minmax(0, 1fr); }
     .project-grid { grid-template-columns: minmax(0, 1fr); }
     .board-column { min-height: 240px; }
-    .estimate-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .vote-options { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     .toolbar-summary { width: 100%; margin: 4px 0; }
     .header-actions { width: 100%; }

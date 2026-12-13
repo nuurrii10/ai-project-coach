@@ -1,5 +1,13 @@
 # SCRUM-103 frontend verification
 
+## Follow-up for pull request 5, 13 December 2026
+
+Board, dashboard and Coach now share a single read of the selected sprint during a joint refresh. The Coach shows the saved goal. Inconsistent counts, impossible point totals and stories from another sprint or project trigger a retry message. A failed sprint list refresh clears stale cards and prevents assignment. Refresh from the dashboard, Coach or board to reselect the previous sprint if it still exists.
+
+Switching projects resets filters. Planning preserves unsaved selections across reloads until the saved estimate changes. Manual estimation and the AI suggestion review remain available. The local voting toggle and simulated vote results have been removed. The backlog table now keeps horizontal scrolling within its keyboard-accessible region.
+
+Five new unit regressions failed before the fixes and passed afterwards. The branch passed 56 frontend tests, 9 Playwright workflows and 140 backend tests on each of H2 and PostgreSQL. Separate Chromium checks verified recovery from invalid statistics and the backlog at 320, 390, 768 and 1440 px. See SCRUM-105 for the browser integration checks and remaining release requirements.
+
 ## Dashboard regression check
 
 13 December 2026 · Linux · Node 22.23.5 · Playwright 1.62.1 · Chromium 152
