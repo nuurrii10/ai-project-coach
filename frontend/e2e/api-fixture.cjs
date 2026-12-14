@@ -48,6 +48,20 @@ async function installApi(page, options = {}) {
         if (method === 'OPTIONS') return route.fulfill({ status: 204, headers });
         const body = request.postData() ? request.postDataJSON() : undefined;
         if (pathname === '/api/projects' && method === 'GET') return respond(state.projects);
+        // Project members for the existing test projects.
+const memberMatch = pathname.match(
+    /^\/api\/projects\/(\d+)\/members$/
+);
+
+if (memberMatch && method === 'GET') {
+    const projectId = Number(memberMatch[1]);
+
+    if (!state.projects.some(project => project.id === projectId)) {
+        return respond({ detail: 'Project not found' }, 404);
+    }
+
+    return respond([]);
+}
         let match = pathname.match(/^\/api\/projects\/(\d+)$/);
         if (match && method === 'GET') return respond(state.projects.find((project) => project.id === Number(match[1])));
 
