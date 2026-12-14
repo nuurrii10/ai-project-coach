@@ -13,7 +13,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 // Runs before the global ApiExceptionHandler so AI endpoints keep their specific error messages
 @Order(Ordered.HIGHEST_PRECEDENCE)
-@RestControllerAdvice(assignableTypes = AiController.class)
+@RestControllerAdvice(assignableTypes = {AiController.class, AiStoryRefinementController.class})
 public class AiExceptionHandler {
 
     @ExceptionHandler(ResponseStatusException.class)

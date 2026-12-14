@@ -81,6 +81,18 @@ class GeminiClientTest {
     }
 
     @Test
+    void providerUnavailabilityReturns503WithoutLeakingDetails() {
+        server.expect(anything()).andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE)
+                .contentType(MediaType.APPLICATION_JSON).body("{\"error\":\"private provider detail\"}"));
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> client.generate("A requirement", null));
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, error.getStatusCode());
+        assertTrue(error.getReason().contains("temporarily unavailable"));
+        assertFalse(error.toString().contains("private provider detail"));
+        server.verify();
+    }
+
+    @Test
     void timeoutHasBoundedFailureStatus() {
         server.expect(anything()).andRespond(withException(new SocketTimeoutException("timed out")));
         ResponseStatusException error = assertThrows(ResponseStatusException.class, () -> client.generate("A requirement", null));

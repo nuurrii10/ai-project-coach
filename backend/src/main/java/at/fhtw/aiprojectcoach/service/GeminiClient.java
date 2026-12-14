@@ -78,6 +78,10 @@ public class GeminiClient {
                 throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                         "The configured Gemini model is unavailable. Check GEMINI_API_MODEL on the backend.");
             }
+            if (status == 503) {
+                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                        "Gemini is temporarily unavailable. Please try again shortly.");
+            }
             // Do not expose provider response bodies, request headers or API keys.
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
                     "Gemini could not complete the request. Please try again.");
