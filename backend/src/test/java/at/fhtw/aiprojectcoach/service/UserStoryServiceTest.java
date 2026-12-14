@@ -233,4 +233,22 @@ void updateStoryPointsSuccessfully() {
         assertThrows(IllegalArgumentException.class, () -> userStoryService.updateStoryPoints(1L, -1));
         verify(userStoryRepository, never()).save(any(UserStory.class));
     }
+
+    @Test
+    void deleteUserStoryDeletesExistingStory() {
+        UserStory story = new UserStory("Join a study group", null, null, project);
+        when(userStoryRepository.findById(8L)).thenReturn(Optional.of(story));
+
+        userStoryService.deleteUserStory(8L);
+
+        verify(userStoryRepository).delete(story);
+    }
+
+    @Test
+    void deleteUserStoryThrowsWhenMissing() {
+        when(userStoryRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThrows(ResourceNotFoundException.class, () -> userStoryService.deleteUserStory(99L));
+        verify(userStoryRepository, never()).delete(any());
+    }
 }

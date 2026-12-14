@@ -67,6 +67,13 @@ public class UserStoryController {
                 id, request.storyPoints());
     }
 
+    // DELETE /api/user-stories/{id} -> delete a user story
+    @DeleteMapping("/user-stories/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteUserStory(@PathVariable Long id) {
+        userStoryService.deleteUserStory(id);
+    }
+
     public record UpdateStoryPointsRequest(
             @NotNull(message = "Story points must be set")
             @Min(value = 0, message = "Story points must not be negative") Integer storyPoints

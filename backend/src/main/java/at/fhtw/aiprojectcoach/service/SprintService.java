@@ -1,6 +1,7 @@
 package at.fhtw.aiprojectcoach.service;
 
 import at.fhtw.aiprojectcoach.dto.CreateSprintRequest;
+import at.fhtw.aiprojectcoach.dto.SprintOutcomeResponse;
 import at.fhtw.aiprojectcoach.dto.SprintResponse;
 import at.fhtw.aiprojectcoach.dto.UserStoryResponse;
 
@@ -22,12 +23,18 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
 @Service
 public class SprintService {
+
+    // Sprint lifecycle: PLANNED -> ACTIVE -> COMPLETED
+    public static final String PLANNED = "PLANNED";
+    public static final String ACTIVE = "ACTIVE";
+    public static final String COMPLETED = "COMPLETED";
 
     private final SprintRepository sprintRepository;
     private final ProjectRepository projectRepository;
@@ -144,6 +151,7 @@ public class SprintService {
 
         Sprint sprint = findSprint(sprintId);
         UserStory userStory = findUserStory(userStoryId);
+        rejectIfCompleted(sprint);
 
         if (!Objects.equals(
                 sprint.getProject().getId(),
@@ -170,6 +178,7 @@ public class SprintService {
 
         Sprint sprint = findSprint(sprintId);
         UserStory userStory = findUserStory(userStoryId);
+        rejectIfCompleted(sprint);
 
         if (userStory.getSprint() == null
                 || !Objects.equals(
@@ -208,50 +217,136 @@ public class SprintService {
     }
 
 
-@Transactional(readOnly = true)
-public SprintStatisticsResponse getSprintStatistics(Long sprintId) {
+    // Live numbers for planned/active sprints, saved numbers for completed sprints
+    @Transactional(readOnly = true)
+    public SprintStatisticsResponse getSprintStatistics(Long sprintId) {
+        Sprint sprint = findSprint(sprintId);
+        Outcome outcome = outcomeOf(sprint);
+        return new SprintStatisticsResponse(
+                sprintId,
+                outcome.totalStories(),
+                outcome.completedStories(),
+                outcome.totalStories() - outcome.completedStories(),
+                outcome.plannedStoryPoints(),
+                outcome.completedStoryPoints());
+    }
 
-    // Check whether the sprint exists
-    findSprint(sprintId);
+    // Start a planned sprint. A project can only have one active sprint at a time.
+    @Transactional
+    public SprintResponse startSprint(Long sprintId) {
+        Sprint sprint = findSprint(sprintId);
+        if (!PLANNED.equals(sprint.getStatus())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Only a planned sprint can be started. This sprint is " + sprint.getStatus());
+        }
+        if (sprintRepository.existsByProject_IdAndStatus(sprint.getProject().getId(), ACTIVE)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "This project already has an active sprint. Complete it before starting another one");
+        }
+        sprint.setStatus(ACTIVE);
+        sprint.setStartedAt(LocalDateTime.now());
+        return SprintResponse.from(sprintRepository.save(sprint));
+    }
 
-    // Load persisted user stories from the database
-    List<UserStory> stories =
-            userStoryRepository.findAllBySprint_IdOrderByCreatedAtDesc(sprintId);
+    // Complete an active sprint:
+    // 1. save the final numbers on the sprint (they stay available for review and the AI coach)
+    // 2. finished stories (DONE) stay in the completed sprint
+    // 3. unfinished stories go back to the backlog (keeping their status) so they can be planned again
+    @Transactional
+    public SprintResponse completeSprint(Long sprintId) {
+        Sprint sprint = findSprint(sprintId);
+        if (!ACTIVE.equals(sprint.getStatus())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Only an active sprint can be completed. This sprint is " + sprint.getStatus());
+        }
+        Outcome outcome = calculateOutcome(storiesOf(sprintId));
+        sprint.saveOutcome(outcome.totalStories(), outcome.completedStories(),
+                outcome.plannedStoryPoints(), outcome.completedStoryPoints());
 
-    long totalStories = stories.size();
-    long completedStories = 0;
-    int plannedStoryPoints = 0;
-    int completedStoryPoints = 0;
+        for (UserStory story : storiesOf(sprintId)) {
+            if (!isDone(story)) {
+                story.setSprint(null);
+                userStoryRepository.save(story);
+            }
+        }
 
-    for (UserStory story : stories) {
+        sprint.setStatus(COMPLETED);
+        sprint.setCompletedAt(LocalDateTime.now());
+        return SprintResponse.from(sprintRepository.save(sprint));
+    }
 
-        int points = story.getStoryPoints() == null
+    // Everything the AI coach and the retrospective need about a sprint
+    @Transactional(readOnly = true)
+    public SprintOutcomeResponse getSprintOutcome(Long sprintId) {
+        Sprint sprint = findSprint(sprintId);
+        Outcome outcome = outcomeOf(sprint);
+        int completionRate = outcome.plannedStoryPoints() == 0
                 ? 0
-                : story.getStoryPoints();
+                : Math.round(100f * outcome.completedStoryPoints() / outcome.plannedStoryPoints());
+        List<UserStoryResponse> stories = storiesOf(sprintId).stream()
+                .map(UserStoryResponse::from)
+                .toList();
+        return new SprintOutcomeResponse(
+                sprint.getId(),
+                sprint.getProject().getId(),
+                sprint.getName(),
+                sprint.getGoal(),
+                sprint.getStatus(),
+                sprint.getStartDate(),
+                sprint.getEndDate(),
+                sprint.getStartedAt(),
+                sprint.getCompletedAt(),
+                outcome.totalStories(),
+                outcome.completedStories(),
+                outcome.totalStories() - outcome.completedStories(),
+                outcome.plannedStoryPoints(),
+                outcome.completedStoryPoints(),
+                completionRate,
+                stories);
+    }
 
-        plannedStoryPoints += points;
+    // Numbers of a sprint: saved ones if it is completed, otherwise calculated from its stories
+    private Outcome outcomeOf(Sprint sprint) {
+        if (COMPLETED.equals(sprint.getStatus()) && sprint.getTotalStories() != null) {
+            return new Outcome(sprint.getTotalStories(), sprint.getCompletedStories(),
+                    sprint.getPlannedStoryPoints(), sprint.getCompletedStoryPoints());
+        }
+        return calculateOutcome(storiesOf(sprint.getId()));
+    }
 
-        boolean completed =
-                "DONE".equalsIgnoreCase(story.getStatus())
+    private Outcome calculateOutcome(List<UserStory> stories) {
+        int completedStories = 0;
+        int plannedStoryPoints = 0;
+        int completedStoryPoints = 0;
+        for (UserStory story : stories) {
+            int points = story.getStoryPoints() == null ? 0 : story.getStoryPoints();
+            plannedStoryPoints += points;
+            if (isDone(story)) {
+                completedStories++;
+                completedStoryPoints += points;
+            }
+        }
+        return new Outcome(stories.size(), completedStories, plannedStoryPoints, completedStoryPoints);
+    }
+
+    private List<UserStory> storiesOf(Long sprintId) {
+        return userStoryRepository.findAllBySprint_IdOrderByCreatedAtDesc(sprintId);
+    }
+
+    private static boolean isDone(UserStory story) {
+        return "DONE".equalsIgnoreCase(story.getStatus())
                 || "COMPLETED".equalsIgnoreCase(story.getStatus());
+    }
 
-        if (completed) {
-            completedStories++;
-            completedStoryPoints += points;
+    // A completed sprint is closed: its stories can no longer be changed through the sprint
+    private static void rejectIfCompleted(Sprint sprint) {
+        if (COMPLETED.equals(sprint.getStatus())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "The sprint is completed and can no longer be changed");
         }
     }
 
-    long remainingStories = totalStories - completedStories;
-
-    return new SprintStatisticsResponse(
-            sprintId,
-            totalStories,
-            completedStories,
-            remainingStories,
-            plannedStoryPoints,
-            completedStoryPoints
-    );
-}
-
-
+    private record Outcome(int totalStories, int completedStories,
+                           int plannedStoryPoints, int completedStoryPoints) {
+    }
 }

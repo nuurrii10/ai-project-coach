@@ -1,6 +1,8 @@
 package at.fhtw.aiprojectcoach.service;
 
 import at.fhtw.aiprojectcoach.dto.CreateSprintRequest;
+import at.fhtw.aiprojectcoach.dto.SprintOutcomeResponse;
+import at.fhtw.aiprojectcoach.dto.SprintStatisticsResponse;
 import at.fhtw.aiprojectcoach.dto.SprintResponse;
 import at.fhtw.aiprojectcoach.dto.UserStoryResponse;
 import at.fhtw.aiprojectcoach.entity.Project;
@@ -22,6 +24,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -303,4 +306,152 @@ void getSprintStatisticsThrowsWhenSprintMissing() {
             () -> sprintService.getSprintStatistics(99L));
 }
 
+
+    // ---- Sprint lifecycle ----
+
+    private UserStory storyInSprint(long id, String status, Integer points) {
+        UserStory userStory = new UserStory("Story " + id, null, null, project);
+        ReflectionTestUtils.setField(userStory, "id", id);
+        userStory.setStatus(status);
+        userStory.setStoryPoints(points);
+        userStory.setSprint(sprint);
+        return userStory;
+    }
+
+    @Test
+    void newSprintIsPlanned() {
+        assertEquals("PLANNED", sprint.getStatus());
+    }
+
+    @Test
+    void startSprintMakesPlannedSprintActive() {
+        when(sprintRepository.findById(5L)).thenReturn(Optional.of(sprint));
+        when(sprintRepository.existsByProject_IdAndStatus(1L, "ACTIVE")).thenReturn(false);
+
+        SprintResponse response = sprintService.startSprint(5L);
+
+        assertEquals("ACTIVE", response.status());
+        assertNotNull(response.startedAt());
+    }
+
+    @Test
+    void startSprintRejectsSecondActiveSprintInProject() {
+        when(sprintRepository.findById(5L)).thenReturn(Optional.of(sprint));
+        when(sprintRepository.existsByProject_IdAndStatus(1L, "ACTIVE")).thenReturn(true);
+
+        ResponseStatusException exception =
+                assertThrows(ResponseStatusException.class, () -> sprintService.startSprint(5L));
+
+        assertEquals(HttpStatus.CONFLICT, exception.getStatusCode());
+        assertEquals("PLANNED", sprint.getStatus());
+    }
+
+    @Test
+    void startSprintRejectsSprintThatIsNotPlanned() {
+        sprint.setStatus("COMPLETED");
+        when(sprintRepository.findById(5L)).thenReturn(Optional.of(sprint));
+
+        ResponseStatusException exception =
+                assertThrows(ResponseStatusException.class, () -> sprintService.startSprint(5L));
+
+        assertEquals(HttpStatus.CONFLICT, exception.getStatusCode());
+    }
+
+    @Test
+    void completeSprintSavesOutcomeAndMovesUnfinishedStoriesToBacklog() {
+        sprint.setStatus("ACTIVE");
+        UserStory done = storyInSprint(10L, "DONE", 5);
+        UserStory inReview = storyInSprint(11L, "REVIEW", 3);
+        when(sprintRepository.findById(5L)).thenReturn(Optional.of(sprint));
+        when(userStoryRepository.findAllBySprint_IdOrderByCreatedAtDesc(5L)).thenReturn(List.of(done, inReview));
+
+        SprintResponse response = sprintService.completeSprint(5L);
+
+        assertEquals("COMPLETED", response.status());
+        assertNotNull(response.completedAt());
+        // Outcome is stored on the sprint
+        assertEquals(2, sprint.getTotalStories());
+        assertEquals(1, sprint.getCompletedStories());
+        assertEquals(8, sprint.getPlannedStoryPoints());
+        assertEquals(5, sprint.getCompletedStoryPoints());
+        // Done story stays in the sprint, unfinished story goes back to the backlog with its status
+        assertEquals(sprint, done.getSprint());
+        assertNull(inReview.getSprint());
+        assertEquals("REVIEW", inReview.getStatus());
+    }
+
+    @Test
+    void completeSprintRejectsSprintThatIsNotActive() {
+        when(sprintRepository.findById(5L)).thenReturn(Optional.of(sprint));
+
+        ResponseStatusException exception =
+                assertThrows(ResponseStatusException.class, () -> sprintService.completeSprint(5L));
+
+        assertEquals(HttpStatus.CONFLICT, exception.getStatusCode());
+        assertEquals("PLANNED", sprint.getStatus());
+    }
+
+    @Test
+    void statisticsOfCompletedSprintUseSavedOutcome() {
+        sprint.setStatus("COMPLETED");
+        sprint.saveOutcome(4, 3, 13, 8);
+        when(sprintRepository.findById(5L)).thenReturn(Optional.of(sprint));
+
+        SprintStatisticsResponse statistics = sprintService.getSprintStatistics(5L);
+
+        assertEquals(4, statistics.totalStories());
+        assertEquals(3, statistics.completedStories());
+        assertEquals(1, statistics.remainingStories());
+        assertEquals(13, statistics.plannedStoryPoints());
+        assertEquals(8, statistics.completedStoryPoints());
+    }
+
+    @Test
+    void outcomeContainsNumbersCompletionRateAndStories() {
+        sprint.setStatus("COMPLETED");
+        sprint.saveOutcome(2, 1, 8, 5);
+        UserStory done = storyInSprint(10L, "DONE", 5);
+        when(sprintRepository.findById(5L)).thenReturn(Optional.of(sprint));
+        when(userStoryRepository.findAllBySprint_IdOrderByCreatedAtDesc(5L)).thenReturn(List.of(done));
+
+        SprintOutcomeResponse outcome = sprintService.getSprintOutcome(5L);
+
+        assertEquals("COMPLETED", outcome.status());
+        assertEquals(1, outcome.unfinishedStories());
+        assertEquals(63, outcome.completionRate()); // 5 of 8 points
+        assertEquals(1, outcome.stories().size());
+        assertEquals("MVP", outcome.goal());
+    }
+
+    @Test
+    void outcomeOfSprintWithoutPointsHasZeroCompletionRate() {
+        when(sprintRepository.findById(5L)).thenReturn(Optional.of(sprint));
+        when(userStoryRepository.findAllBySprint_IdOrderByCreatedAtDesc(5L)).thenReturn(List.of());
+
+        assertEquals(0, sprintService.getSprintOutcome(5L).completionRate());
+    }
+
+    @Test
+    void storiesCannotBeAssignedToCompletedSprint() {
+        sprint.setStatus("COMPLETED");
+        when(sprintRepository.findById(5L)).thenReturn(Optional.of(sprint));
+        when(userStoryRepository.findById(10L)).thenReturn(Optional.of(story));
+
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class,
+                () -> sprintService.assignUserStory(5L, 10L));
+
+        assertEquals(HttpStatus.CONFLICT, exception.getStatusCode());
+        assertNull(story.getSprint());
+    }
+
+    @Test
+    void storiesCannotBeRemovedFromCompletedSprint() {
+        sprint.setStatus("COMPLETED");
+        story.setSprint(sprint);
+        when(sprintRepository.findById(5L)).thenReturn(Optional.of(sprint));
+        when(userStoryRepository.findById(10L)).thenReturn(Optional.of(story));
+
+        assertThrows(ResponseStatusException.class, () -> sprintService.removeUserStory(5L, 10L));
+        assertEquals(sprint, story.getSprint());
+    }
 }

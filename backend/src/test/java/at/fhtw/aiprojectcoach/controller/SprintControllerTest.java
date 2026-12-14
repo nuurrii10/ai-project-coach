@@ -1,6 +1,7 @@
 package at.fhtw.aiprojectcoach.controller;
 
 import at.fhtw.aiprojectcoach.dto.CreateSprintRequest;
+import at.fhtw.aiprojectcoach.dto.SprintOutcomeResponse;
 import at.fhtw.aiprojectcoach.dto.SprintResponse;
 import at.fhtw.aiprojectcoach.dto.UserStoryResponse;
 import at.fhtw.aiprojectcoach.entity.Priority;
@@ -227,4 +228,51 @@ void getSprintStatisticsReturns404WhenSprintMissing()
             .andExpect(status().isNotFound());
 }
 
+
+    @Test
+    void startSprintReturnsActiveSprint() throws Exception {
+        SprintResponse active = new SprintResponse(5L, 1L, "Sprint 1", "Deliver the MVP",
+                LocalDate.of(2026, 11, 16), LocalDate.of(2026, 11, 29), LocalDateTime.now(),
+                "ACTIVE", LocalDateTime.now(), null);
+        when(sprintService.startSprint(5L)).thenReturn(active);
+
+        mockMvc.perform(post("/api/sprints/5/start"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACTIVE"));
+    }
+
+    @Test
+    void startSprintReturnsConflictWhenNotAllowed() throws Exception {
+        when(sprintService.startSprint(5L)).thenThrow(new ResponseStatusException(HttpStatus.CONFLICT,
+                "This project already has an active sprint. Complete it before starting another one"));
+
+        mockMvc.perform(post("/api/sprints/5/start"))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void completeSprintReturnsCompletedSprint() throws Exception {
+        SprintResponse completed = new SprintResponse(5L, 1L, "Sprint 1", "Deliver the MVP",
+                LocalDate.of(2026, 11, 16), LocalDate.of(2026, 11, 29), LocalDateTime.now(),
+                "COMPLETED", LocalDateTime.now(), LocalDateTime.now());
+        when(sprintService.completeSprint(5L)).thenReturn(completed);
+
+        mockMvc.perform(post("/api/sprints/5/complete"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("COMPLETED"));
+    }
+
+    @Test
+    void getSprintOutcomeReturnsOutcome() throws Exception {
+        SprintOutcomeResponse outcome = new SprintOutcomeResponse(5L, 1L, "Sprint 1", "Deliver the MVP",
+                "COMPLETED", LocalDate.of(2026, 11, 16), LocalDate.of(2026, 11, 29),
+                LocalDateTime.now(), LocalDateTime.now(), 2, 1, 1, 8, 5, 63, List.of(storyInSprint));
+        when(sprintService.getSprintOutcome(5L)).thenReturn(outcome);
+
+        mockMvc.perform(get("/api/sprints/5/outcome"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.completionRate").value(63))
+                .andExpect(jsonPath("$.unfinishedStories").value(1))
+                .andExpect(jsonPath("$.stories[0].id").value(10));
+    }
 }

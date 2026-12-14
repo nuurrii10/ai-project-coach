@@ -9,4 +9,6 @@ public interface SprintRepository extends JpaRepository<Sprint, Long> {
 
     List<Sprint> findAllByProject_IdOrderByStartDateAsc(Long projectId);
 
+    boolean existsByProject_IdAndStatus(Long projectId, String status);
+
 }

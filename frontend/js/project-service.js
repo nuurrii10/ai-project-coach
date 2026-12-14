@@ -119,6 +119,17 @@ const projectService = {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ name: name.trim(), description: description.trim() })
         });
+    },
+    update(id, { name, description = '' }) {
+        return requestBackend(`/api/projects/${encodeURIComponent(id)}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name: name.trim(), description: description.trim() })
+        });
+    },
+    // Also deletes the project's sprints, user stories and members. Resolves with null.
+    delete(id) {
+        return requestBackend(`/api/projects/${encodeURIComponent(id)}`, { method: 'DELETE' });
     }
 };
 
@@ -153,6 +164,10 @@ const userStoryService = {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ storyPoints })
         });
+    },
+    // Resolves with null
+    delete(storyId) {
+        return requestBackend(`/api/user-stories/${encodeURIComponent(storyId)}`, { method: 'DELETE' });
     }
 };
 
@@ -182,6 +197,18 @@ const sprintService = {
     },
     statistics(sprintId) {
         return requestBackend(`/api/sprints/${encodeURIComponent(sprintId)}/statistics`);
+    },
+    // Sprint lifecycle: PLANNED -> ACTIVE -> COMPLETED (sprint.status)
+    start(sprintId) {
+        return requestBackend(`/api/sprints/${encodeURIComponent(sprintId)}/start`, { method: 'POST' });
+    },
+    // Unfinished stories go back to the backlog
+    complete(sprintId) {
+        return requestBackend(`/api/sprints/${encodeURIComponent(sprintId)}/complete`, { method: 'POST' });
+    },
+    // Sprint result for review, retrospective and the AI coach
+    outcome(sprintId) {
+        return requestBackend(`/api/sprints/${encodeURIComponent(sprintId)}/outcome`);
     }
 };
 

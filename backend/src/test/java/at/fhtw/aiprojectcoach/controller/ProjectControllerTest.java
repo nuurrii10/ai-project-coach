@@ -15,9 +15,15 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -75,6 +81,48 @@ class ProjectControllerTest {
         when(projectService.getProjectById(99L)).thenThrow(new ResourceNotFoundException("Project with id 99 not found"));
 
         mockMvc.perform(get("/api/projects/99"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void updateProjectReturnsUpdatedProject() throws Exception {
+        ProjectResponse renamed = new ProjectResponse(1L, "Renamed", "New description", LocalDateTime.now());
+        when(projectService.updateProject(eq(1L), any(CreateProjectRequest.class))).thenReturn(renamed);
+
+        mockMvc.perform(put("/api/projects/1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name": "Renamed", "description": "New description"}"""))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Renamed"))
+                .andExpect(jsonPath("$.description").value("New description"));
+    }
+
+    @Test
+    void updateProjectRejectsEmptyName() throws Exception {
+        mockMvc.perform(put("/api/projects/1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name": "  ", "description": "x"}"""))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(projectService);
+    }
+
+    @Test
+    void deleteProjectReturnsNoContent() throws Exception {
+        mockMvc.perform(delete("/api/projects/1"))
+                .andExpect(status().isNoContent());
+
+        verify(projectService).deleteProject(1L);
+    }
+
+    @Test
+    void deleteProjectReturnsNotFoundWhenMissing() throws Exception {
+        doThrow(new ResourceNotFoundException("Project with id 99 not found"))
+                .when(projectService).deleteProject(99L);
+
+        mockMvc.perform(delete("/api/projects/99"))
                 .andExpect(status().isNotFound());
     }
 }

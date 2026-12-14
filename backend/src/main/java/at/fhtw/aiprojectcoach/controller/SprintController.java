@@ -1,6 +1,7 @@
 package at.fhtw.aiprojectcoach.controller;
 
 import at.fhtw.aiprojectcoach.dto.CreateSprintRequest;
+import at.fhtw.aiprojectcoach.dto.SprintOutcomeResponse;
 import at.fhtw.aiprojectcoach.dto.SprintResponse;
 import at.fhtw.aiprojectcoach.dto.UserStoryResponse;
 import at.fhtw.aiprojectcoach.service.SprintService;
@@ -80,4 +81,22 @@ public SprintStatisticsResponse getSprintStatistics(
     return sprintService.getSprintStatistics(sprintId);
 }
 
+
+    // Start a planned sprint (PLANNED -> ACTIVE)
+    @PostMapping("/sprints/{id}/start")
+    public SprintResponse startSprint(@PathVariable Long id) {
+        return sprintService.startSprint(id);
+    }
+
+    // Complete an active sprint (ACTIVE -> COMPLETED); unfinished stories go back to the backlog
+    @PostMapping("/sprints/{id}/complete")
+    public SprintResponse completeSprint(@PathVariable Long id) {
+        return sprintService.completeSprint(id);
+    }
+
+    // Sprint result for review, retrospective and the AI coach
+    @GetMapping("/sprints/{id}/outcome")
+    public SprintOutcomeResponse getSprintOutcome(@PathVariable Long id) {
+        return sprintService.getSprintOutcome(id);
+    }
 }
