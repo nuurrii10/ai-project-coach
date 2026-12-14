@@ -230,6 +230,47 @@
                             <a class="request-button spaced-button" href="#backlog">View saved backlog</a>
                         </article>
                     </div>
+                    <article id="ai-refinement" class="panel" aria-labelledby="ai-refinement-title">
+                        <h3 id="ai-refinement-title">Refine an existing user story</h3>
+                        <p class="panel-subtitle">Improve the complete story or generate acceptance criteria only. Nothing changes until you accept and save.</p>
+                        <label class="field-label" for="refinement-story">Saved story in the selected project</label>
+                        <select id="refinement-story" disabled><option value="">Choose a story</option></select>
+                        <div class="panel-action action-row">
+                            <button id="refinement-reload" class="request-button" type="button" disabled>Reload stories</button>
+                            <button id="refinement-improve" class="request-button request-button-primary" type="button" disabled>Improve story with AI</button>
+                            <button id="refinement-criteria-only" class="request-button" type="button" disabled>Generate or refine criteria</button>
+                        </div>
+                        <p id="refinement-error" class="request-message request-message-error" role="alert"></p>
+                        <p id="refinement-status" class="request-message" role="status" aria-live="polite"></p>
+                        <div id="refinement-review" class="assistant-grid" hidden>
+                            <div class="stack">
+                                <h4>Original saved story</h4>
+                                <label class="field-label" for="refinement-original-title">Title</label>
+                                <input id="refinement-original-title" type="text" readonly>
+                                <label class="field-label" for="refinement-original-description">Description</label>
+                                <textarea id="refinement-original-description" rows="4" readonly></textarea>
+                                <label class="field-label" for="refinement-original-criteria">Acceptance criteria</label>
+                                <textarea id="refinement-original-criteria" rows="7" readonly></textarea>
+                            </div>
+                            <form id="refinement-form" novalidate>
+                                <fieldset id="refinement-fields" class="assistant-fields">
+                                    <legend>Review suggested changes</legend>
+                                    <label class="field-label" for="refinement-title">Title</label>
+                                    <input id="refinement-title" type="text" maxlength="200" required>
+                                    <label class="field-label" for="refinement-description">Description</label>
+                                    <textarea id="refinement-description" rows="4" maxlength="500" required></textarea>
+                                    <label class="field-label" for="refinement-criteria">Acceptance criteria (one per line)</label>
+                                    <textarea id="refinement-criteria" rows="7" required></textarea>
+                                    <p class="field-help" id="refinement-reason"></p>
+                                    <p class="field-help">Your priority, estimate, status, assignee and sprint assignment are not changed.</p>
+                                    <div class="panel-action action-row">
+                                        <button id="refinement-reject" class="request-button" type="button">Reject changes</button>
+                                        <button id="refinement-save" class="request-button request-button-primary" type="submit">Accept and update story</button>
+                                    </div>
+                                </fieldset>
+                            </form>
+                        </div>
+                    </article>
                 </section>
 
                 <section id="sprint-planning" class="page" aria-labelledby="planning-title" hidden>
@@ -426,6 +467,7 @@
     <script src="js/app.js"></script>
     <script src="js/ai-story-workflow.js"></script>
     <script src="js/story-assistant.js"></script>
+    <script src="js/story-refinement.js"></script>
     <script src="js/projects.js"></script>
 </body>
 </html>

@@ -6,7 +6,7 @@ const vm = require('node:vm');
 const source = readFileSync(join(__dirname, '../js/project-service.js'), 'utf8');
 
 function services(fetch) {
-    const context = vm.createContext({ fetch, AbortController, setTimeout, clearTimeout, console: { error() {} } });
+    const context = vm.createContext({ fetch, window: { location: { port: '8765' } }, AbortController, setTimeout, clearTimeout, console: { error() {} } });
     vm.runInContext(source, context);
     return vm.runInContext('({ aiStoryService, requestBackend })', context);
 }
